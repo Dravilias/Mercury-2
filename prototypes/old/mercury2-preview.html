@@ -1,0 +1,521 @@
+<title>Mercury 2 Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Barlow:wght@400;500&display=swap">
+<style>
+/* Layout: one command console. Header strip, view tabs, viewport + side panel, alert log. Deliberately single dark "ops screen" look. */
+:root{
+  --bg:#0a1013; --panel:#10181c; --panel2:#141f24; --line:#22333a; --fg:#cfdcd6; --dim:#7b908b; --faint:#4a5d5d;
+  --friendly:#5fb4ff; --hold:#3fae8a; --crisis:#e6a23c; --lost:#d9534f; --elite:#e8c35a; --water:#0d1b22; --land:#16242a;
+  --display:"Saira Condensed","Arial Narrow",sans-serif; --mono:"Share Tech Mono",ui-monospace,Consolas,monospace; --body:"Barlow",system-ui,sans-serif;
+  color-scheme:dark;
+}
+html,body{background:var(--bg);color:var(--fg)}
+body{font-family:var(--body);font-size:14px;padding-inline:16px;padding-block:12px 24px}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.mark{font-family:var(--display);font-weight:700;font-size:30px;letter-spacing:.14em;line-height:1}
+.mark small{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--dim);font-weight:400;margin-top:4px}
+.op{font-family:var(--mono);font-size:12px;color:var(--dim);letter-spacing:.06em;display:flex;flex-direction:column;gap:2px}
+.op b{color:var(--fg);font-weight:400}
+.clock{margin-left:auto;display:flex;align-items:center;gap:10px;font-family:var(--mono)}
+.clock .t{font-size:22px;font-variant-numeric:tabular-nums;color:var(--fg)}
+.speed{display:flex;border:1px solid var(--line)}
+.speed button{background:none;border:0;color:var(--dim);font-family:var(--mono);font-size:12px;padding:6px 10px;cursor:pointer}
+.speed button+button{border-left:1px solid var(--line)}
+.speed button[aria-pressed="true"]{background:var(--panel2);color:var(--fg)}
+.speed button:disabled{opacity:.35;cursor:not-allowed}
+button:focus-visible{outline:2px solid var(--friendly);outline-offset:1px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{font-family:var(--display);font-weight:600;font-size:15px;letter-spacing:.08em;text-transform:uppercase;background:var(--panel);color:var(--dim);border:1px solid var(--line);padding:7px 14px;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--fg);border-color:var(--friendly);background:var(--panel2)}
+.tabs .note{font-family:var(--mono);font-size:11px;color:var(--faint);align-self:center;margin-left:auto}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:10px}
+@media (max-width:900px){main{grid-template-columns:minmax(0,1fr)}.tabs .note{margin-left:0}}
+.view{position:relative;background:var(--water);border:1px solid var(--line);overflow:hidden}
+#ops{display:block;width:100%;aspect-ratio:1000/720;cursor:crosshair}
+#tac{display:block;width:100%;aspect-ratio:16/9;image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair;background:#1b1d1c}
+.hud{position:absolute;font-family:var(--mono);font-size:12px;pointer-events:none;text-shadow:0 1px 2px #000}
+.hud.tl{top:10px;left:12px}.hud.tr{top:10px;right:12px;text-align:right}.hud.bl{bottom:10px;left:12px}.hud.br{bottom:10px;right:12px;text-align:right}
+.hud .big{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:.08em}
+.chip{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.06em;padding:1px 6px;border:1px solid currentColor}
+.s-hold{color:var(--hold)}.s-crisis{color:var(--crisis)}.s-lost{color:var(--lost)}
+.edge{position:absolute;right:10px;top:54px;display:flex;flex-direction:column;gap:6px;width:min(250px,45%);pointer-events:none}
+.edge div{background:rgba(10,16,19,.85);border-left:3px solid var(--crisis);padding:5px 8px;font-family:var(--mono);font-size:11px}
+.edge div.red{border-color:var(--lost)}
+.dead{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(10,4,4,.78);text-align:center;padding:16px}
+.dead h3{font-family:var(--display);font-size:28px;letter-spacing:.1em;color:var(--lost);margin:0}
+.dead p{margin:0;max-width:40ch;color:var(--fg)}
+.btn{font-family:var(--display);font-weight:600;letter-spacing:.08em;text-transform:uppercase;background:var(--panel2);color:var(--fg);border:1px solid var(--friendly);padding:7px 14px;cursor:pointer;font-size:14px}
+.btn:disabled{border-color:var(--line);color:var(--faint);cursor:not-allowed}
+aside{display:flex;flex-direction:column;gap:10px;min-width:0;transition:opacity .3s}
+aside.cut{opacity:.35}
+.card{background:var(--panel);border:1px solid var(--line);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.card h4{margin:0;font-family:var(--display);font-weight:600;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.row{display:flex;justify-content:space-between;gap:8px;font-family:var(--mono);font-size:12px;align-items:baseline}
+.row span:last-child{font-variant-numeric:tabular-nums;text-align:right}
+.bar{height:4px;background:var(--line)}.bar i{display:block;height:100%;background:var(--friendly)}
+.branch{display:grid;grid-template-columns:62px minmax(0,1fr);gap:2px 8px;font-size:12px;align-items:baseline}
+.branch b{font-family:var(--display);font-weight:600;letter-spacing:.08em;font-size:13px}
+.branch span{color:var(--dim);font-family:var(--mono);font-size:11px}
+.cutmsg{font-family:var(--mono);font-size:11px;color:var(--crisis)}
+#sel h2{margin:0;font-family:var(--display);font-size:22px;letter-spacing:.06em;text-wrap:balance}
+#sel p{margin:0;color:var(--dim);font-size:13px;line-height:1.45}
+.log{background:var(--panel);border:1px solid var(--line);padding:8px 12px;font-family:var(--mono);font-size:12px;display:flex;flex-direction:column;gap:4px;max-height:150px;overflow:auto}
+.log div{display:grid;grid-template-columns:44px 74px minmax(0,1fr);gap:8px}
+.log .k{color:var(--dim)}
+.log .w{color:var(--crisis)}.log .r{color:var(--lost)}.log .i{color:var(--friendly)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+@media (prefers-reduced-motion:reduce){aside{transition:none}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="mark">MERCURY 2<small>CARRIER STRIKE GROUP · COMMAND</small></div>
+  <div class="op"><span>OPERATION <b>GRAY HARBOR</b></span><span>THEATER <b>NEW YORK CITY</b> · 1 of 2</span></div>
+  <div class="clock">
+    <span class="t" id="clock">D+1 06:42</span>
+    <div class="speed" id="speed">
+      <button data-s="0" aria-pressed="false">II</button>
+      <button data-s="1" aria-pressed="true">1×</button>
+      <button data-s="2" aria-pressed="false">2×</button>
+      <button data-s="4" aria-pressed="false">4×</button>
+    </div>
+  </div>
+</header>
+
+<div class="tabs" role="tablist">
+  <button role="tab" id="tab-ops" aria-selected="true">Operations map</button>
+  <button role="tab" id="tab-tac" aria-selected="false">Battlefield · Lower Manhattan</button>
+  <button role="tab" id="tab-dc" aria-selected="false">Direct control</button>
+  <span class="note">Look-and-feel preview. Direct control is playable: WASD, mouse, R.</span>
+</div>
+
+<main>
+  <div class="view" id="view">
+    <canvas id="ops"></canvas>
+    <canvas id="tac" hidden></canvas>
+    <div class="hud tl" id="hud-tl" hidden></div>
+    <div class="hud tr" id="hud-tr" hidden></div>
+    <div class="hud bl" id="hud-bl" hidden></div>
+    <div class="edge" id="edge" hidden></div>
+    <div class="dead" id="dead" hidden>
+      <h3>KIA</h3>
+      <p>Cpl. Reyes, 2nd Squad, is dead. The unit is gone for the rest of this city, and the wall is one rifle short.</p>
+      <button class="btn" id="respawn">Back to command</button>
+    </div>
+  </div>
+
+  <aside id="side">
+    <div class="card" id="sel">
+      <h4>Selected district</h4>
+      <h2 id="sel-name">Lower Manhattan</h2>
+      <div class="row"><span>Status</span><span id="sel-state"></span></div>
+      <div class="row"><span>Civilians remaining</span><span id="sel-civ"></span></div>
+      <p id="sel-desc"></p>
+      <button class="btn" id="zoom">Zoom in</button>
+    </div>
+    <div class="card">
+      <h4>Evacuation</h4>
+      <div class="row"><span>Civilians out</span><span id="evac">182,400 / 600,000</span></div>
+      <div class="bar"><i id="evacbar" style="width:30%"></i></div>
+    </div>
+    <div class="card">
+      <h4>Fleet magazine</h4>
+      <div class="row"><span>5-inch rounds</span><span id="mag5">412 / 480</span></div>
+      <div class="row"><span>Tomahawk</span><span>38 / 56</span></div>
+      <div class="row"><span>Strike sorties today</span><span>9 / 14</span></div>
+      <div class="row"><span>Resupply ship</span><span>D+3</span></div>
+    </div>
+    <div class="card">
+      <h4>Forces</h4>
+      <div class="branch"><b>NAVY</b><span>Offshore. Carrier, 2 destroyers, supply ship</span></div>
+      <div class="branch"><b>MARINES</b><span>2 battalions ashore, 1 afloat</span></div>
+      <div class="branch"><b>ARMY</b><span>1 armor company at JFK. Airlift 40%</span></div>
+      <div class="branch"><b>AIR FORCE</b><span>AC-130 grounded. Needs 2nd airfield</span></div>
+      <div class="branch"><b>GUARD/PD</b><span>5,800 personnel. Morale 61%</span></div>
+      <div class="branch"><b style="color:var(--elite)">ELITE</b><span>Rangers 1 · SEAL 1 ashore · Delta 1 on carrier</span></div>
+      <div class="cutmsg" id="cutmsg" hidden>You're on the ground. Command link limited to alerts.</div>
+    </div>
+  </aside>
+</main>
+
+<div class="legend">
+  <span><i style="background:var(--hold)"></i>Holding</span>
+  <span><i style="background:var(--crisis)"></i>Crisis</span>
+  <span><i style="background:var(--lost)"></i>Lost</span>
+  <span><i style="border:1.5px solid var(--friendly)"></i>Friendly unit</span>
+  <span><i style="border:1.5px solid var(--elite)"></i>Elite unit</span>
+  <span><i style="border:1.5px solid var(--lost);transform:rotate(45deg) scale(.8)"></i>Horde mass (observed)</span>
+</div>
+
+<div class="log" id="log"></div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const css=getComputedStyle(document.documentElement);
+const C=n=>css.getPropertyValue('--'+n).trim();
+const COL={hold:C('hold'),crisis:C('crisis'),lost:C('lost'),fr:C('friendly'),elite:C('elite'),fg:C('fg'),dim:C('dim'),faint:C('faint'),line:C('line'),water:C('water'),land:C('land')};
+const MONO=C('mono'), DISP=C('display');
+
+/* ---------- districts ---------- */
+const D=[
+ {id:'lm',name:'Lower Manhattan',state:'hold',civ:41200,p:[[390,470],[375,440],[380,400],[388,380],[448,370],[440,390],[420,440],[410,470]],desc:'FOB Wall Street. Marines and NYPD hold a wall across the island. Main helicopter evacuation point.'},
+ {id:'mt',name:'Midtown',state:'hold',civ:96800,p:[[388,380],[400,330],[430,252],[490,250],[465,320],[448,370]],desc:'Guard units on the avenues. The Queensboro convoy route ends here.'},
+ {id:'um',name:'Upper Manhattan',state:'crisis',civ:38500,p:[[430,252],[470,170],[510,100],[545,60],[565,75],[555,110],[525,175],[490,250]],desc:'Horde crossing the Harlem River bridges. Naval gunfire is slowing it down.'},
+ {id:'nb',name:'North Bronx',state:'lost',civ:0,p:[[575,95],[570,60],[600,0],[800,0],[815,55],[700,85]],desc:'Lost on D+0. Largest observed horde mass.'},
+ {id:'sb',name:'South Bronx',state:'lost',civ:8400,p:[[575,95],[700,85],[815,55],[780,130],[700,150],[620,170],[560,182],[568,130]],desc:'Lost at 06:21. 8,400 civilians unaccounted for. A SEAL team could look for them.'},
+ {id:'wq',name:'West Queens',state:'crisis',civ:52000,p:[[480,340],[510,280],[560,222],[620,205],[680,215],[690,270],[690,300],[620,340],[540,360]],desc:'Astoria and Long Island City. Convoy route runs through here.'},
+ {id:'lg',name:'LaGuardia',state:'crisis',civ:2100,p:[[680,215],[760,192],[792,232],[740,270],[690,270]],desc:'Airfield contested. Until it holds, the AC-130 and the second Army airlift stay grounded.'},
+ {id:'eq',name:'East Queens',state:'crisis',civ:118000,p:[[690,270],[740,270],[792,232],[860,190],[1000,180],[1000,430],[880,450],[760,420],[690,380],[690,300]],desc:'Horde massing near I-495. An ambush on the JFK convoy is likely.'},
+ {id:'jfk',name:'JFK',state:'hold',civ:6300,p:[[760,420],[880,450],[1000,430],[1000,525],[900,545],[800,505]],desc:'Army airhead. Armor and engineers fly in here, so losing it cuts off the Army.'},
+ {id:'bn',name:'Brooklyn North',state:'hold',civ:88000,p:[[445,432],[470,372],[540,360],[620,340],[690,300],[690,380],[650,440],[560,470],[470,482]],desc:'Williamsburg and Downtown Brooklyn. Guard and police only. Thin.'},
+ {id:'bs',name:'Brooklyn South',state:'hold',civ:131000,p:[[470,482],[560,470],[650,440],[690,380],[760,420],[800,505],[720,560],[620,592],[520,582],[460,542]],desc:'Naval pier at Red Hook. Evacuation ferries leave from here.'},
+ {id:'si',name:'Staten Island',state:'hold',civ:24000,p:[[180,600],[240,565],[320,565],[365,605],[345,680],[265,712],[190,682]],desc:'Quiet so far. Refugee camp being set up.'},
+ {id:'jc',name:'Jersey City',state:'hold',civ:31000,p:[[230,380],[357,330],[335,450],[300,500],[230,540],[200,460]],desc:'New Jersey Guard has this. Not under your command.'}
+];
+const NJ=[[0,0],[340,0],[365,180],[355,360],[335,450],[300,500],[230,540],[0,560]];
+D.forEach(d=>{let x=0,y=0;d.p.forEach(q=>{x+=q[0];y+=q[1]});d.c=[x/d.p.length,y/d.p.length]});
+D.find(d=>d.id==='lm').c=[408,428];D.find(d=>d.id==='um').c=[505,165];D.find(d=>d.id==='eq').c=[860,320];
+const byId=Object.fromEntries(D.map(d=>[d.id,d]));
+function inPoly(x,y,p){let o=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[a,b]=p[i],[c,e]=p[j];if((b>y)!==(e>y)&&x<(c-a)*(y-b)/(e-b)+a)o=!o}return o}
+// horde specks inside lost/crisis districts
+const specks=[];
+D.forEach(d=>{const n=d.state==='lost'?90:d.state==='crisis'?28:0;let xs=d.p.map(q=>q[0]),ys=d.p.map(q=>q[1]);
+ const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);let k=0,g=0;
+ while(k<n&&g<4000){g++;const x=x0+Math.random()*(x1-x0),y=y0+Math.random()*(y1-y0);if(inPoly(x,y,d.p)){specks.push({x,y,ph:Math.random()*6.28,d});k++}}});
+
+/* ---------- state ---------- */
+let speed=1, mins=6*60+42, view='ops', selected=byId.lm, hover=null;
+let mag5=412;
+const logEl=$('log');
+function fmt(m){m=Math.floor(m);const d=1+Math.floor(m/1440);m%=1440;return `D+${d} ${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`}
+function hm(m){m=Math.floor(m)%1440;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`}
+const edgeAlerts=[];
+function log(kind,label,text){
+  const div=document.createElement('div');
+  div.innerHTML=`<span class="k">${hm(mins)}</span><span class="${kind}">${label}</span><span></span>`;
+  div.lastChild.textContent=text;logEl.prepend(div);
+  edgeAlerts.unshift({kind,text:label+' · '+text,t:performance.now()});edgeAlerts.length=Math.min(edgeAlerts.length,3);renderEdge();
+}
+[['r','LOST','South Bronx fell. 8,400 civilians unaccounted for.'],
+ ['w','CRISIS','LaGuardia contested. Army airlift diverted to JFK.'],
+ ['i','FIRES','Naval gunfire on Harlem River Drive. 12 rounds fired.'],
+ ['i','ELITE','SEAL Team 4 inserted at Pier 17 to scout Upper Manhattan.'],
+ ['w','WARNING','Horde massing in East Queens. JFK convoy on I-495 at risk in about 6 min.']
+].forEach((a,i)=>{mins=6*60+21+i*5;log(...a)});
+mins=6*60+42;
+const script=[
+ {at:6*60+48,f:()=>log('w','AMBUSH','JFK convoy hit on I-495. 2 of 6 trucks lost. Rerouting by the Belt Parkway.')},
+ {at:6*60+55,f:()=>{byId.bn.state='crisis';log('w','CRISIS','Brooklyn North breached at the Navy Yard. Guard units falling back.');updateSel()}},
+ {at:7*60+2,f:()=>log('i','ALLIED','UK destroyer 2 days out. Arrives once JFK has held 48 hours.')},
+ {at:7*60+10,f:()=>log('w','WARNING','Upper Manhattan horde massing at the 145th St bridge. Wall at Wall St in 20 min.')}
+];
+
+/* ---------- speed + tabs ---------- */
+const speedBtns=[...$('speed').querySelectorAll('button')];
+function setSpeed(s){speed=s;speedBtns.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.s===s)))}
+speedBtns.forEach(b=>b.onclick=()=>setSpeed(+b.dataset.s));
+const tabs={ops:$('tab-ops'),tac:$('tab-tac'),dc:$('tab-dc')};
+Object.entries(tabs).forEach(([k,b])=>b.onclick=()=>setView(k));
+function setView(v){
+  view=v;Object.entries(tabs).forEach(([k,b])=>b.setAttribute('aria-selected',String(k===v)));
+  $('ops').hidden=v!=='ops';$('tac').hidden=v==='ops';
+  ['hud-tl','hud-tr','hud-bl'].forEach(id=>$(id).hidden=v==='ops');
+  $('edge').hidden=v!=='dc';$('dead').hidden=true;
+  const dc=v==='dc';$('side').classList.toggle('cut',dc);$('cutmsg').hidden=!dc;
+  speedBtns.forEach(b=>b.disabled=dc&&+b.dataset.s!==1);
+  if(dc){setSpeed(1);T.setDirect(true)}else T.setDirect(false);
+  if(v==='ops')resizeOps();
+  renderEdge();
+}
+$('zoom').onclick=()=>setView('tac');
+$('respawn').onclick=()=>{T.reset();setView('ops')};
+function updateSel(){
+  const d=selected;$('sel-name').textContent=d.name;
+  $('sel-state').innerHTML=`<span class="chip s-${d.state}">${d.state==='hold'?'HOLDING':d.state.toUpperCase()}</span>`;
+  $('sel-civ').textContent=d.civ.toLocaleString('en-US');$('sel-desc').textContent=d.desc;
+  const z=$('zoom');z.disabled=d.id!=='lm';z.textContent=d.id==='lm'?'Zoom in':'Zoom in (Lower Manhattan only in preview)';
+}
+updateSel();
+function renderEdge(){
+  const e=$('edge');if(view!=='dc'){e.innerHTML='';return}
+  e.innerHTML='';edgeAlerts.forEach(a=>{const d=document.createElement('div');if(a.kind==='r')d.className='red';d.textContent=a.text;e.appendChild(d)});
+}
+
+/* ---------- operations map ---------- */
+const ops=$('ops'),oc=ops.getContext('2d');
+let oScale=1,dpr=1;
+function resizeOps(){dpr=window.devicePixelRatio||1;const w=ops.clientWidth;if(!w)return;ops.width=Math.round(w*dpr);ops.height=Math.round(w*0.72*dpr);oScale=ops.width/1000}
+window.addEventListener('resize',resizeOps);resizeOps();
+const hatch=(()=>{const c=document.createElement('canvas');c.width=c.height=10;const x=c.getContext('2d');x.strokeStyle='rgba(217,83,79,.35)';x.lineWidth=2;x.beginPath();x.moveTo(0,10);x.lineTo(10,0);x.moveTo(-2,2);x.lineTo(2,-2);x.moveTo(8,12);x.lineTo(12,8);x.stroke();return oc.createPattern(c,'repeat')})();
+function mapPt(e){const r=ops.getBoundingClientRect();return[(e.clientX-r.left)/r.width*1000,(e.clientY-r.top)/r.height*720]}
+ops.addEventListener('mousemove',e=>{const[x,y]=mapPt(e);hover=D.find(d=>inPoly(x,y,d.p))||null;ops.style.cursor=hover?'pointer':'crosshair'});
+ops.addEventListener('mouseleave',()=>hover=null);
+ops.addEventListener('click',e=>{const[x,y]=mapPt(e);const d=D.find(d=>inPoly(x,y,d.p));if(d){selected=d;updateSel()}});
+ops.addEventListener('dblclick',e=>{const[x,y]=mapPt(e);if(inPoly(x,y,byId.lm.p))setView('tac')});
+function poly(p){oc.beginPath();p.forEach((q,i)=>i?oc.lineTo(q[0],q[1]):oc.moveTo(q[0],q[1]));oc.closePath()}
+function sym(x,y,type,label,tag,elite){
+  const w=26,h=17,c=elite?COL.elite:COL.fr;
+  oc.save();oc.translate(x,y);
+  oc.fillStyle='rgba(95,180,255,.16)';if(elite)oc.fillStyle='rgba(232,195,90,.16)';
+  oc.strokeStyle=c;oc.lineWidth=1.5;
+  if(type==='ship'){oc.beginPath();oc.arc(0,0,11,0,6.283);oc.fill();oc.stroke()}
+  else{oc.fillRect(-w/2,-h/2,w,h);oc.strokeRect(-w/2,-h/2,w,h);if(elite){oc.strokeRect(-w/2-3,-h/2-3,w+6,h+6)}}
+  oc.beginPath();
+  if(type==='inf'){oc.moveTo(-w/2,-h/2);oc.lineTo(w/2,h/2);oc.moveTo(w/2,-h/2);oc.lineTo(-w/2,h/2)}
+  if(type==='armor'){oc.ellipse(0,0,8,4.5,0,0,6.283)}
+  if(type==='rotary'){oc.moveTo(-8,-5);oc.lineTo(8,5);oc.lineTo(8,-5);oc.lineTo(-8,5);oc.closePath()}
+  if(type==='recon'){oc.moveTo(-w/2,h/2);oc.lineTo(w/2,-h/2)}
+  oc.stroke();
+  oc.fillStyle=c;oc.font=`9px ${MONO}`;oc.textAlign='center';oc.textBaseline='middle';
+  if(type==='sof')oc.fillText('SF',0,1);
+  if(type==='le')oc.fillText('LE',0,1);
+  if(type==='ship')oc.fillText(tag,0,1);
+  oc.font=`10px ${MONO}`;oc.textBaseline='top';oc.fillStyle=COL.fg;
+  if(label)oc.fillText(label,0,type==='ship'?14:h/2+(elite?5:3));
+  if(tag&&type!=='ship'){oc.fillStyle=c;oc.textBaseline='bottom';oc.font=`8px ${MONO}`;oc.fillText(tag,0,-h/2-(elite?4:2))}
+  oc.restore();
+}
+function hostile(x,y,txt,t){
+  const s=11+Math.sin(t*2+x)*1.2;oc.save();oc.translate(x,y);
+  oc.fillStyle='rgba(217,83,79,.22)';oc.strokeStyle=COL.lost;oc.lineWidth=1.5;
+  oc.beginPath();oc.moveTo(0,-s);oc.lineTo(s,0);oc.lineTo(0,s);oc.lineTo(-s,0);oc.closePath();oc.fill();oc.stroke();
+  oc.fillStyle=COL.lost;oc.font=`10px ${MONO}`;oc.textAlign='center';oc.textBaseline='top';oc.fillText(txt,0,s+3);oc.restore();
+}
+const fleet={cvn:[720,655],d1:[795,628],d2:[650,642],aoe:[585,690]};
+function qpt(a,c,b,t){const u=1-t;return[u*u*a[0]+2*u*t*c[0]+t*t*b[0],u*u*a[1]+2*u*t*c[1]+t*t*b[1]]}
+function drawOps(t){
+  const W=ops.width,H=ops.height;if(!W)return;
+  oc.setTransform(1,0,0,1,0,0);oc.fillStyle=COL.water;oc.fillRect(0,0,W,H);
+  oc.setTransform(oScale,0,0,oScale,0,0);
+  // grid
+  oc.strokeStyle='rgba(95,180,255,.05)';oc.lineWidth=1;oc.beginPath();
+  for(let x=0;x<=1000;x+=50){oc.moveTo(x,0);oc.lineTo(x,720)}for(let y=0;y<=720;y+=50){oc.moveTo(0,y);oc.lineTo(1000,y)}oc.stroke();
+  oc.fillStyle='rgba(95,180,255,.25)';oc.font=`9px ${MONO}`;oc.textAlign='left';oc.textBaseline='top';
+  for(let x=0;x<1000;x+=100)oc.fillText('18T '+(580+x/10|0),x+3,3);
+  // water labels
+  oc.fillStyle='rgba(120,160,175,.35)';oc.font=`italic 12px ${DISP}`;oc.textAlign='center';
+  [['UPPER BAY',360,535],['LOWER BAY',470,650],['ATLANTIC OCEAN',880,640],['LONG ISLAND SOUND',900,110]].forEach(a=>oc.fillText(a[0],a[1],a[2]));
+  oc.save();oc.translate(372,250);oc.rotate(-1.38);oc.fillText('HUDSON RIVER',0,0);oc.restore();
+  oc.save();oc.translate(478,300);oc.rotate(-1.05);oc.font=`italic 10px ${DISP}`;oc.fillText('EAST RIVER',0,0);oc.restore();
+  // NJ
+  poly(NJ);oc.fillStyle='#121c20';oc.fill();oc.strokeStyle='#26363c';oc.stroke();
+  oc.fillStyle='rgba(123,144,139,.4)';oc.font=`13px ${DISP}`;oc.fillText('NEW JERSEY',150,250);
+  // districts
+  D.forEach(d=>{
+    poly(d.p);oc.fillStyle=COL.land;oc.fill();
+    const col=COL[d.state];
+    oc.globalAlpha=d.state==='hold'?.13:d.state==='crisis'?.16+.06*Math.sin(t*3):.2;oc.fillStyle=col;oc.fill();oc.globalAlpha=1;
+    if(d.state==='lost'){oc.fillStyle=hatch;oc.fill()}
+    oc.lineWidth=d===selected?2.5:d===hover?2:1;oc.strokeStyle=d===selected?COL.fg:col;oc.globalAlpha=d===selected||d===hover?1:.7;oc.stroke();oc.globalAlpha=1;
+  });
+  // horde specks
+  specks.forEach(s=>{const a=.35+.35*Math.sin(t*2+s.ph);oc.fillStyle=`rgba(217,83,79,${a})`;oc.fillRect(s.x+Math.sin(t+s.ph)*1.5,s.y+Math.cos(t*.8+s.ph)*1.5,1.6,1.6)});
+  // labels
+  oc.textAlign='center';oc.textBaseline='middle';
+  D.forEach(d=>{const[x,y]=d.c;oc.font=`600 11px ${DISP}`;oc.fillStyle=COL.fg;oc.globalAlpha=.85;
+    const ly=d.id==='lm'?y+52:d.id==='mt'?y-2:y-24;const lx=d.id==='lm'?x-52:d.id==='mt'?x-48:x;
+    oc.fillText(d.name.toUpperCase(),lx,ly);oc.globalAlpha=1});
+  // routes
+  oc.setLineDash([6,5]);oc.lineDashOffset=-t*20;oc.lineWidth=1.5;
+  oc.strokeStyle='rgba(95,180,255,.6)';oc.beginPath();oc.moveTo(...fleet.aoe);oc.quadraticCurveTo(660,600,560,575);oc.stroke(); // ferry to Red Hook
+  oc.beginPath();oc.moveTo(...fleet.cvn);oc.quadraticCurveTo(840,580,880,490);oc.stroke(); // to JFK
+  oc.strokeStyle='rgba(230,162,60,.8)';oc.beginPath();oc.moveTo(880,480);oc.lineTo(820,390);oc.lineTo(700,330);oc.lineTo(560,310);oc.lineTo(480,305);oc.stroke(); // convoy I-495
+  oc.setLineDash([]);
+  // warning triangle on convoy route
+  const wx=760,wy=360,pulse=1+.15*Math.sin(t*6);
+  oc.save();oc.translate(wx,wy);oc.scale(pulse,pulse);oc.fillStyle=COL.crisis;oc.beginPath();oc.moveTo(0,-10);oc.lineTo(9,7);oc.lineTo(-9,7);oc.closePath();oc.fill();
+  oc.fillStyle='#000';oc.font=`bold 11px ${MONO}`;oc.fillText('!',0,1);oc.restore();
+  oc.fillStyle=COL.crisis;oc.font=`10px ${MONO}`;oc.textAlign='left';oc.fillText('AMBUSH RISK · I-495',774,362);
+  // naval strike arc
+  const sc=(t%9)/9;
+  if(sc<.55){const k=sc/.55;oc.strokeStyle='rgba(232,195,90,.8)';oc.lineWidth=1.2;oc.setLineDash([2,4]);oc.beginPath();
+    for(let i=0;i<=20;i++){const p=qpt(fleet.d1,[760,250],[512,150],i/20*k);i?oc.lineTo(...p):oc.moveTo(...p)}oc.stroke();oc.setLineDash([])}
+  else if(sc<.8){const k=(sc-.55)/.25;oc.strokeStyle=`rgba(255,200,90,${1-k})`;oc.lineWidth=2;oc.beginPath();oc.arc(512,150,4+k*22,0,6.283);oc.stroke();
+    oc.fillStyle=`rgba(255,220,140,${.8-k*.8})`;oc.beginPath();oc.arc(512,150,6*(1-k)+2,0,6.283);oc.fill()}
+  // units
+  hostile(700,40,'~120k',t);hostile(690,120,'~60k',t);hostile(515,125,'~25k',t);hostile(870,260,'~18k?',t);hostile(735,236,'~9k',t);hostile(600,265,'~12k',t);
+  sym(395,416,'inf','2/6','USMC');sym(425,445,'le','ESU','NYPD');
+  sym(445,310,'inf','69th','NG');sym(470,220,'recon','TM 4','SEAL',true);
+  sym(905,478,'armor','A/1-30','ARMY');sym(600,400,'inf','27th','NG');sym(650,505,'le','PCT 76','NYPD');
+  sym(555,305,'inf','RGR 3','75th',true);sym(780,250,'inf','3/2','USMC');
+  // fleet
+  sym(...fleet.cvn,'ship','','CVN');sym(...fleet.d1,'ship','','DDG');sym(...fleet.d2,'ship','','DDG');sym(...fleet.aoe,'ship','','AOE');
+  oc.fillStyle=COL.fr;oc.font=`700 15px ${DISP}`;oc.textAlign='left';oc.textBaseline='middle';oc.fillText('MERCURY 2',755,690);
+  oc.fillStyle=COL.dim;oc.font=`9px ${MONO}`;oc.fillText('DELTA · 1 TEAM ON DECK',755,705);
+  // helicopter
+  const hp=(t%11)/11,hpos=qpt(fleet.cvn,[560,580],[400,440],hp);
+  oc.save();oc.translate(...hpos);oc.strokeStyle=COL.fr;oc.fillStyle='rgba(95,180,255,.2)';oc.lineWidth=1.2;
+  oc.beginPath();oc.moveTo(-7,-4);oc.lineTo(7,4);oc.lineTo(7,-4);oc.lineTo(-7,4);oc.closePath();oc.fill();oc.stroke();
+  oc.fillStyle=COL.fg;oc.font=`9px ${MONO}`;oc.textAlign='center';oc.fillText('MH-60 · 12 PAX',0,-12);oc.restore();
+  // scale bar
+  oc.strokeStyle=COL.dim;oc.lineWidth=1;oc.beginPath();oc.moveTo(30,700);oc.lineTo(130,700);oc.moveTo(30,695);oc.lineTo(30,705);oc.moveTo(130,695);oc.lineTo(130,705);oc.stroke();
+  oc.fillStyle=COL.dim;oc.font=`9px ${MONO}`;oc.textAlign='center';oc.fillText('5 KM',80,690);
+}
+
+/* ---------- battlefield (tactical) ---------- */
+const tac=$('tac'),tc=tac.getContext('2d');const TW=320,TH=180;tac.width=TW;tac.height=TH;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const WALL=118, AVES=[[30,12],[110,12],[190,12],[270,12]];
+const bg=document.createElement('canvas');bg.width=TW;bg.height=TH;
+const mask=document.createElement('canvas');mask.width=TW;mask.height=TH;const mk=mask.getContext('2d');
+(function drawBg(){
+  const g=bg.getContext('2d');let seed=7;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  g.fillStyle='#2a2c2b';g.fillRect(0,0,TW,TH);
+  // blocks above plaza
+  const xs=[0,...AVES.flatMap(a=>[a[0],a[0]+a[1]]),TW];
+  for(let i=0;i<xs.length;i+=2){const x0=xs[i],x1=xs[i+1];
+    [[0,34],[42,82]].forEach(([y0,y1])=>{
+      for(let x=x0+1;x<x1-1;){const w=Math.min(x1-1-x,8+(r()*14|0));const s=40+(r()*30|0);
+        g.fillStyle=`rgb(${s+8},${s+6},${s+2})`;g.fillRect(x,y0,w-1,y1-y0);
+        g.fillStyle=`rgb(${s-10},${s-12},${s-14})`;g.fillRect(x,y1-2,w-1,2);
+        if(r()<.5){g.fillStyle='#777';g.fillRect(x+2+(r()*(w-6)|0),y0+3+(r()*20|0),2,2)}
+        if(r()<.15){g.fillStyle='#5a4632';g.fillRect(x+2,y0+4,4,4);g.fillStyle='#3e3022';g.fillRect(x+2,y0+7,4,1)}
+        x+=w}
+    })}
+  // road markings
+  g.fillStyle='#4a4a40';AVES.forEach(([x,w])=>{for(let y=0;y<84;y+=8)g.fillRect(x+w/2,y,1,4)});
+  for(let x=0;x<TW;x+=10)g.fillRect(x,37,5,1);
+  // plaza / open ground
+  g.fillStyle='#303330';g.fillRect(0,84,TW,WALL-84);
+  // burned car wrecks
+  [[60,96],[150,100],[230,92],[290,104]].forEach(([x,y])=>{g.fillStyle='#1d1a18';g.fillRect(x,y,9,5);g.fillStyle='#3a2a20';g.fillRect(x+1,y+1,7,3)});
+  // FOB ground
+  g.fillStyle='#3b3a2e';g.fillRect(0,WALL+4,TW,TH-WALL-4);
+  for(let i=0;i<300;i++){g.fillStyle=r()<.5?'#36352a':'#423f32';g.fillRect(r()*TW|0,WALL+4+(r()*(TH-WALL-4)|0),1,1)}
+  // HESCO wall
+  for(let x=0;x<TW;x+=5){if(x>=122&&x<134)continue;g.fillStyle='#9c8a5e';g.fillRect(x,WALL,4,4);g.fillStyle='#7d6d48';g.fillRect(x,WALL+3,4,1);g.fillStyle='#5e5a4a';g.fillRect(x+4,WALL,1,4)}
+  // gate
+  g.fillStyle='#55584f';g.fillRect(122,WALL+1,12,2);
+  // tents, crates, helipad
+  [[20,150],[50,150],[80,152]].forEach(([x,y])=>{g.fillStyle='#5a6142';g.fillRect(x,y,20,12);g.fillStyle='#4a5036';g.fillRect(x,y+5,20,2)});
+  for(let i=0;i<6;i++){g.fillStyle='#6b5a38';g.fillRect(150+i*6,156,5,4);g.fillStyle='#4f4229';g.fillRect(150+i*6,159,5,1)}
+  g.strokeStyle='#c9c3a0';g.lineWidth=1;g.beginPath();g.arc(272.5,155.5,13,0,6.283);g.stroke();
+  g.fillStyle='#c9c3a0';g.fillRect(268,150,2,11);g.fillRect(276,150,2,11);g.fillRect(268,155,10,1);
+  // sandbag gun nest
+  g.fillStyle='#8a7b55';for(let i=0;i<6;i++)g.fillRect(196+i*3,WALL+8,3,2);g.fillRect(196,WALL+10,2,4);g.fillRect(211,WALL+10,2,4);
+  // street sign text
+  g.fillStyle='#6c7a70';g.font='6px monospace';g.fillText('BROADWAY',113,88);g.fillText('WALL ST',4,40);
+})();
+const T={z:[],sol:[],tr:[],pt:[],dec:[],sm:[],heli:null,strike:5,heliT:3,spawn:0,direct:false,pl:null,mx:160,my:60,down:false,keys:{},kills:0,
+  reset(){this.z=[];this.tr=[];this.pt=[];this.dec=[];this.sm=[];this.kills=0;
+    this.sol=[[20,128],[50,130],[80,128],[105,131],[150,131],[175,128],[204,126],[235,130],[262,128],[292,130]].map(([x,y],i)=>({x,y,cd:rnd(0,1),i,ax:0,ay:-1,mg:i===6}));
+    this.pl=null;this.heli=null;for(let i=0;i<70;i++)this.addZ(true)},
+  addZ(any){const a=AVES[Math.random()*4|0];const x=a[0]+rnd(1,a[1]-1);
+    this.z.push({x:any?rnd(4,316):x,y:any?rnd(40,112):rnd(-10,0),sp:rnd(5,10),c:['#8a9a7b','#7d8c86','#9b8f7a','#6f7f6a','#a3a08a'][Math.random()*5|0],w:rnd(0,6.28),hp:Math.random()<.15?2:1})},
+  setDirect(on){this.direct=on;if(on){if(!this.pl){const s=this.sol[3];this.pl={x:s.x,y:s.y,hp:100,ammo:30,mags:4,rl:0,cd:0,ax:0,ay:-1};s.gone=true}}
+    else if(this.pl){this.sol[3].gone=false;this.sol[3].x=this.pl.x;this.sol[3].y=Math.max(this.pl.y,WALL+6);this.pl=null}},
+  boom(x,y,r){for(let i=0;i<26;i++){const a=rnd(0,6.28),v=rnd(10,60);this.pt.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:rnd(.3,.8),c:Math.random()<.5?'#ffd27a':'#ff8a3a'})}
+    for(let i=0;i<6;i++)this.sm.push({x:x+rnd(-r,r)/2,y:y+rnd(-r,r)/2,r:rnd(3,6),l:rnd(3,6),a:.5});
+    this.dec.push({x,y,r:r*.7,c:'rgba(15,12,10,.6)'});
+    this.z=this.z.filter(z=>{if(Math.hypot(z.x-x,z.y-y)<r){this.dec.push({x:z.x,y:z.y,r:1.5,c:'#5a1f1f'});this.kills++;return false}return true});
+    if(this.pl&&Math.hypot(this.pl.x-x,this.pl.y-y)<r)this.pl.hp-=60},
+  shoot(sx,sy,ax,ay,range,spread,col){
+    const a=Math.atan2(ay,ax)+rnd(-spread,spread),dx=Math.cos(a),dy=Math.sin(a);let best=null,bt=range;
+    for(const z of this.z){const px=z.x-sx,py=z.y-sy,tt=px*dx+py*dy;if(tt<0||tt>bt)continue;if(Math.abs(px*dy-py*dx)<2.2){best=z;bt=tt}}
+    this.tr.push({x1:sx,y1:sy,x2:sx+dx*bt,y2:sy+dy*bt,l:.06,c:col});
+    this.pt.push({x:sx+dx*2,y:sy+dy*2,vx:0,vy:0,l:.05,c:'#fff3b0'});
+    if(best){best.hp--;this.pt.push({x:best.x,y:best.y,vx:rnd(-10,10),vy:rnd(-10,10),l:.25,c:'#7a1f1f'});
+      if(best.hp<=0){this.z.splice(this.z.indexOf(best),1);this.dec.push({x:best.x,y:best.y,r:1.5,c:'#5a1f1f'});this.kills++}}
+    if(this.dec.length>500)this.dec.splice(0,100)},
+  step(dt){
+    this.spawn+=dt*(this.direct?2.2:3);while(this.spawn>1){this.spawn--;if(this.z.length<240)this.addZ(false)}
+    const pl=this.pl;
+    for(const z of this.z){
+      z.w+=dt*3;let tx=null,ty=null;
+      if(pl&&Math.hypot(pl.x-z.x,pl.y-z.y)<45&&(pl.y<WALL||z.y>WALL)){tx=pl.x;ty=pl.y}
+      if(tx!==null){const d=Math.hypot(tx-z.x,ty-z.y)||1;z.x+=(tx-z.x)/d*z.sp*1.3*dt;z.y+=(ty-z.y)/d*z.sp*1.3*dt;if(d<4)pl.hp-=28*dt}
+      else if(z.y<WALL-4){z.y+=z.sp*dt;z.x+=Math.sin(z.w)*4*dt;if(z.y>84)z.x+=Math.sin(z.w*.3+z.c.length)*6*dt}
+      else{z.x+=Math.sin(z.w*2)*3*dt}
+      if(z.y>WALL-4&&z.y<WALL+5&&!(pl&&tx!==null&&pl.y>WALL))z.y=Math.min(z.y,WALL-3+Math.random());
+      z.x=Math.max(1,Math.min(TW-2,z.x));
+    }
+    for(const s of this.sol){if(s.gone)continue;s.cd-=dt;
+      let best=null,bd=s.mg?150:115;for(const z of this.z){if(z.y>WALL)continue;const d=Math.hypot(z.x-s.x,z.y-s.y);if(d<bd){bd=d;best=z}}
+      if(best){s.ax=best.x-s.x;s.ay=best.y-s.y;if(s.cd<=0){this.shoot(s.x,s.y-2,s.ax,s.ay,140,s.mg?.06:.09,s.mg?'#ffb347':'#ffe9a0');s.cd=s.mg?.09:rnd(.5,1.1)}}}
+    if(pl){
+      let vx=(this.keys.d?1:0)-(this.keys.a?1:0),vy=(this.keys.s?1:0)-(this.keys.w?1:0);const m=Math.hypot(vx,vy)||1;
+      const nx=pl.x+vx/m*32*dt,ny=pl.y+vy/m*32*dt;
+      const crossing=(pl.y>=WALL-1&&ny<WALL+5)||(pl.y<=WALL+5&&ny>WALL-1);
+      if(!crossing||(nx>122&&nx<134))pl.y=ny;pl.x=nx;pl.x=Math.max(2,Math.min(TW-2,pl.x));pl.y=Math.max(2,Math.min(TH-2,pl.y));
+      if(Math.abs(pl.y-(WALL+2))<4&&!(pl.x>122&&pl.x<134))pl.y=pl.y<WALL+2?WALL-3:WALL+6;
+      pl.ax=this.mx-pl.x;pl.ay=this.my-pl.y;pl.cd-=dt;
+      if(pl.rl>0){pl.rl-=dt;if(pl.rl<=0){pl.ammo=30;pl.mags--}}
+      else if(this.down&&pl.cd<=0&&pl.ammo>0){this.shoot(pl.x,pl.y,pl.ax,pl.ay,150,.035,'#bfe4ff');pl.ammo--;pl.cd=.11;if(pl.ammo===0&&pl.mags>0)pl.rl=2.2}
+      if(pl.hp<=0&&$('dead').hidden){$('dead').hidden=false;this.down=false}
+    }
+    this.strike-=dt;if(this.strike<=0){this.strike=rnd(9,14);const z=this.z.filter(z=>z.y<WALL-14&&z.y>20);if(z.length){const c=z[Math.random()*z.length|0];this.incoming={x:c.x,y:c.y,t:.8}}}
+    if(this.incoming){this.incoming.t-=dt;if(this.incoming.t<=0){this.boom(this.incoming.x,this.incoming.y,15);this.incoming=null;mag5=Math.max(0,mag5-1);$('mag5').textContent=mag5+' / 480'}}
+    this.heliT-=dt;if(this.heliT<=0&&!this.heli){this.heli={x:TW+20,y:64,r:0};this.heliT=rnd(16,22)}
+    if(this.heli){this.heli.x-=40*dt;this.heli.r+=dt*40;if(this.heli.x<-30)this.heli=null}
+    this.tr=this.tr.filter(t=>(t.l-=dt)>0);
+    this.pt=this.pt.filter(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.92;p.vy*=.92;return(p.l-=dt)>0});
+    this.sm=this.sm.filter(s=>{s.y-=4*dt;s.x+=2*dt;s.r+=2*dt;return(s.l-=dt)>0});
+  },
+  draw(){
+    tc.drawImage(bg,0,0);
+    for(const d of this.dec){tc.fillStyle=d.c;if(d.r<2)tc.fillRect(d.x-1|0,d.y|0,3,2);else{tc.beginPath();tc.arc(d.x,d.y,d.r,0,6.283);tc.fill()}}
+    if(this.incoming){tc.strokeStyle=`rgba(255,80,60,${.5+.5*Math.sin(performance.now()/60)})`;tc.lineWidth=1;tc.beginPath();tc.arc(this.incoming.x,this.incoming.y,15,0,6.283);tc.stroke()}
+    for(const z of this.z){const bob=Math.sin(z.w)>0?0:1;tc.fillStyle='rgba(0,0,0,.35)';tc.fillRect(z.x|0,(z.y|0)+2,2,1);
+      tc.fillStyle=z.c;tc.fillRect(z.x|0,(z.y|0)-1+bob,2,3);tc.fillStyle='#b9b49a';tc.fillRect(z.x|0,(z.y|0)-2+bob,2,1)}
+    // humvee
+    tc.fillStyle='#565c3e';tc.fillRect(138,124,10,15);tc.fillStyle='#454a32';tc.fillRect(139,127,8,3);tc.fillStyle='#2d2f24';tc.fillRect(140,131,6,5);tc.fillStyle='#22251c';tc.fillRect(142,121,2,4);
+    const drawSoldier=(x,y,ax,ay,me)=>{x|=0;y|=0;tc.fillStyle='rgba(0,0,0,.4)';tc.fillRect(x-1,y+1,4,1);
+      tc.fillStyle=me?'#5f7f9a':'#6b7449';tc.fillRect(x-1,y-2,3,3);tc.fillStyle=me?'#3d5568':'#4a5233';tc.fillRect(x,y-2,1,1);
+      const m=Math.hypot(ax,ay)||1;tc.fillStyle='#1a1a1a';for(let i=1;i<=3;i++)tc.fillRect(x+Math.round(ax/m*i),y-1+Math.round(ay/m*i),1,1)};
+    for(const s of this.sol)if(!s.gone)drawSoldier(s.x,s.y,s.ax,s.ay,false);
+    if(this.pl){const p=this.pl;drawSoldier(p.x,p.y,p.ax,p.ay,true);tc.fillStyle='#5fb4ff';tc.fillRect((p.x|0)-1,(p.y|0)-6,3,1);tc.fillRect(p.x|0,(p.y|0)-5,1,1)}
+    for(const t of this.tr){tc.strokeStyle=t.c;tc.globalAlpha=.85;tc.lineWidth=.6;tc.beginPath();tc.moveTo(t.x1,t.y1);tc.lineTo(t.x2,t.y2);tc.stroke();tc.globalAlpha=1}
+    for(const p of this.pt){tc.fillStyle=p.c;tc.fillRect(p.x|0,p.y|0,1,1)}
+    for(const s of this.sm){tc.fillStyle=`rgba(120,118,110,${Math.min(.45,s.l/8)})`;tc.beginPath();tc.arc(s.x,s.y,s.r,0,6.283);tc.fill()}
+    if(this.heli){const h=this.heli;const body=(ox,oy,c)=>{tc.fillStyle=c;tc.fillRect(h.x+ox-6,h.y+oy-2,12,4);tc.fillRect(h.x+ox+6,h.y+oy-1,9,1);tc.fillRect(h.x+ox+14,h.y+oy-3,1,4)};
+      body(10,16,'rgba(0,0,0,.3)');body(0,0,'#3c4340');tc.fillStyle='#5f6a66';tc.fillRect(h.x-6,h.y-1,3,2);
+      tc.strokeStyle='rgba(30,30,30,.7)';tc.lineWidth=.8;for(let k=0;k<2;k++){const a=h.r+k*1.57;tc.beginPath();tc.moveTo(h.x-Math.cos(a)*10,h.y-Math.sin(a)*10);tc.lineTo(h.x+Math.cos(a)*10,h.y+Math.sin(a)*10);tc.stroke()}}
+    if(this.pl){ // vision mask
+      const p=this.pl,a=Math.atan2(p.ay,p.ax);mk.globalCompositeOperation='source-over';mk.clearRect(0,0,TW,TH);mk.fillStyle='rgba(4,8,10,.72)';mk.fillRect(0,0,TW,TH);
+      mk.globalCompositeOperation='destination-out';mk.fillStyle='#000';mk.beginPath();mk.moveTo(p.x,p.y);mk.arc(p.x,p.y,130,a-.75,a+.75);mk.closePath();mk.fill();
+      mk.beginPath();mk.arc(p.x,p.y,16,0,6.283);mk.fill();tc.drawImage(mask,0,0);
+      tc.strokeStyle='rgba(191,228,255,.8)';tc.lineWidth=.6;tc.beginPath();tc.moveTo(this.mx-3,this.my);tc.lineTo(this.mx+3,this.my);tc.moveTo(this.mx,this.my-3);tc.lineTo(this.mx,this.my+3);tc.stroke();
+    }
+  }
+};
+T.reset();
+function tpt(e){const r=tac.getBoundingClientRect();T.mx=(e.clientX-r.left)/r.width*TW;T.my=(e.clientY-r.top)/r.height*TH}
+tac.addEventListener('mousemove',tpt);
+tac.addEventListener('mousedown',e=>{tpt(e);if(view==='dc')T.down=true});
+window.addEventListener('mouseup',()=>T.down=false);
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+  if(view==='dc'&&'wasd'.includes(k)&&k.length===1){T.keys[k]=true;e.preventDefault()}
+  if(view==='dc'&&k==='r'&&T.pl&&T.pl.mags>0&&T.pl.rl<=0&&T.pl.ammo<30)T.pl.rl=2.2;
+  if(k==='tab'&&view!=='ops'){e.preventDefault();setView(view==='dc'?'tac':'dc')}
+  if(k==='escape'&&view!=='ops')setView('ops')});
+window.addEventListener('keyup',e=>{T.keys[e.key.toLowerCase()]=false});
+
+function hud(){
+  const lm=byId.lm;
+  $('hud-tl').innerHTML=`<div class="big">LOWER MANHATTAN</div>FOB WALL ST · <span class="chip s-${lm.state}">HOLDING</span>`;
+  if(view==='dc'&&T.pl){const p=T.pl;
+    $('hud-tr').innerHTML=`<div class="big">CPL. REYES</div>2ND SQD · 2/6 USMC<br>HP ${Math.max(0,p.hp|0)} · ${p.rl>0?'RELOADING':'AMMO '+p.ammo+' / '+p.mags+' MAGS'}`;
+    $('hud-bl').innerHTML=`DIRECT CONTROL · city still running at 1× · pause unavailable<br>WASD move · mouse aim/fire · R reload · Tab back to battlefield · Esc map`;
+  }else{
+    $('hud-tr').innerHTML=`HORDE IN VIEW ${T.z.length}<br>KILLED ${T.kills}<br>NAVAL GUNFIRE ON CALL`;
+    $('hud-bl').innerHTML=`BATTLEFIELD VIEW · city clock keeps running<br>Tab take direct control · Esc zoom out`;
+  }
+}
+
+/* ---------- loop ---------- */
+let last=performance.now(),tt=0;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;tt+=dt;
+  mins+=dt*speed;$('clock').textContent=fmt(mins);
+  while(script.length&&mins>=script[0].at)script.shift().f();
+  if(view==='ops')drawOps(tt);
+  else{if($('dead').hidden)T.step(dt*(view==='dc'?1:Math.max(speed,0)));T.draw();hud()}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>

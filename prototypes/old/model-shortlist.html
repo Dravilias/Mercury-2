@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mercury 2 Model Shortlist</title>
+<style>
+:root{--bg:#0a1013;--panel:#10181c;--line:#22333a;--fg:#cfdcd6;--dim:#7b908b;--ok:#3fae8a;--warn:#e6a23c;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif;padding:16px}
+h1{font:700 26px "Arial Narrow",sans-serif;letter-spacing:.12em;margin:0 0 4px}
+p.lead{color:var(--dim);margin:0 0 16px;max-width:80ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column}
+.card iframe{width:100%;aspect-ratio:4/3;border:0;background:#000}
+.meta{padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+.meta b{font-size:15px}
+.meta span{color:var(--dim);font-size:12px;font-family:Consolas,monospace}
+.lic{color:var(--ok)}.lic.w{color:var(--warn)}
+h2{font:600 15px system-ui;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:20px 0 8px}
+</style></head><body>
+<h1>MERCURY 2 · MODEL SHORTLIST</h1>
+<p class="lead">Free, downloadable models from Sketchfab. Click a viewer to load it, then drag to rotate. "CC BY" means free to use, including commercially, as long as the author is credited.</p>
+<div id="g"></div>
+<script>
+const groups=[
+ ['Helicopters',[
+  ['854bf0feee5b42dc92ac5329976f7942','US Army UH-60M Black Hawk (low poly)','CC BY','12.6k tris'],
+  ['12b4e525676a49678ac3006b360c8750','Sikorsky UH-60M Black Hawk','CC BY','46.5k tris'],
+  ['c3b58008c46b45048fdd7dd283a3c8c8','Boeing AH-64D Apache','CC BY','21.9k tris']]],
+ ['Ground vehicles',[
+  ['10a16c96ca8b4ebc855915f5d5202046','M1A2 Abrams','CC BY','13.8k tris'],
+  ['ffbc4b053628413fb84acf5b89595d96','HMMWV M998A1 Humvee','CC BY','20.7k tris'],
+  ['fac4178dc3db4eb9abf7f45425125e1e','Low Poly Humvee','CC BY','1.5k tris']]],
+ ['Navy',[
+  ['f22c344e834f4c3781f676b372a94b2d','USS Dwight D. Eisenhower (Nimitz-class carrier)','CC BY','8k tris'],
+  ['17be09c31c6047e4a5969b68c29eba03','USS Arleigh Burke DDG-51 (low poly)','CC BY','49.6k tris'],
+  ['f71e9fea01e24fea9b1b380161d21d38','F/A-18E/F Super Hornet','CC BY','57.9k tris']]],
+ ['Zombies',[
+  ['d9bcfdd88f5348549bc947226af7c314','Polyart Zombies with Animations (pack)','Sketchfab Standard (free)','18.8k tris',true],
+  ['49b3b4307f6a4d2386fdb02354158d04','Zombie Hazmat','CC BY','15.5k tris']]]
+];
+const g=document.getElementById('g');
+for(const [title,items] of groups){
+  const h=document.createElement('h2');h.textContent=title;g.appendChild(h);
+  const grid=document.createElement('div');grid.className='grid';g.appendChild(grid);
+  for(const [id,name,lic,tris,warn] of items){
+    const c=document.createElement('div');c.className='card';
+    c.innerHTML=`<iframe loading="lazy" allow="autoplay; fullscreen; xr-spatial-tracking" src="https://sketchfab.com/models/${id}/embed?autostart=0&ui_theme=dark&ui_infos=0&ui_watermark=0"></iframe>
+      <div class="meta"><b></b><span><span class="lic${warn?' w':''}"></span> · ${tris}</span><span><a style="color:#5fb4ff" target="_blank" href="https://sketchfab.com/3d-models/${id}">Open on Sketchfab</a></span></div>`;
+    c.querySelector('b').textContent=name;c.querySelector('.lic').textContent=lic;grid.appendChild(c);
+  }
+}
+</script>
+</body></html>

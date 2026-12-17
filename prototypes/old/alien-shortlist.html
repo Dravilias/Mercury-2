@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mercury 2 Alien Shortlist</title>
+<style>
+:root{--bg:#0a1013;--panel:#10181c;--line:#22333a;--fg:#cfdcd6;--dim:#7b908b;--new:#e8c35a;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif;padding:16px}
+h1{font:700 26px "Arial Narrow",sans-serif;letter-spacing:.12em;margin:0 0 4px}
+p.lead{color:var(--dim);margin:0 0 6px;max-width:90ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column}
+.card.new{border-color:#5a4d24}
+.card iframe{width:100%;aspect-ratio:4/3;border:0;background:#000}
+.meta{padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+.meta b{font-size:15px}
+.meta b i{color:var(--new);font-style:normal;font-size:11px;letter-spacing:.1em;margin-left:6px}
+.meta span{color:var(--dim);font-size:12px;font-family:Consolas,monospace}
+.meta em{color:var(--fg);font-style:normal;font-size:13px}
+h2{font:600 15px system-ui;letter-spacing:.1em;text-transform:uppercase;color:var(--fg);margin:24px 0 2px}
+h2+p{color:var(--dim);margin:0 0 8px;font-size:13px}
+</style></head><body>
+<h1>MERCURY 2 · THE ENEMY FORCE</h1>
+<p class="lead">An organized alien military, not a horde: armed infantry with ranks, armor, air power, a navy and a command ship. Free CC BY models from Sketchfab, original designs only. Click a viewer to load it and drag to rotate. NEW marks models found in the latest search for armed soldiers.</p>
+<div id="g"></div>
+<script>
+const groups=[
+ ['Infantry','Armed, armored soldiers that move in squads, take cover and fire back.',[
+  ['fb1ccfc18e3a446683bdd029c36bb000','Alien Red Trooper','45k tris · animated','Armored alien soldier. Has a matching orange variant, useful for ranks.',1],
+  ['6a72ebc33013471b932af0de1df7e623','Alien Orange Trooper','45k tris · animated','Same rig as the red one: squad leader or a different unit type.',1],
+  ['3076b51269a04d34bc8ac4838d6b3dc1','Trooper Astro 76','28k tris · static','Clean armored trooper, part of a series with the specialist below.',1],
+  ['9d2c1bda3418495990c23680462a82f1','Specialist Astro 77','75k tris · static','Same series: officer or specialist.',1],
+  ['de876bfdce1c47a4aa67670faee7208e','Futuristic Combat Trooper','31k tris · static','Very popular armored trooper.'],
+  ['09e0bd9c9715463584cd847d9b30a140','Sci-Fi Super Soldier','67k tris · animated','Armored trooper; recolored, it works as alien infantry.'],
+  ['262b711c822d42afacb25f26cea823fe','Sci-Fi Light Infantry','27k tris · static','Low-poly light infantry.',1]]],
+ ['Heavy infantry and combat robots','Slower, tougher units: heavy weapons teams and robotic shock troops.',[
+  ['baaaf0cae86a4483b18b2dfb003e3be3','Heavy Trooper','77k tris · 5 animations','Big armored heavy-weapons soldier.',1],
+  ['efc4288d13eb40b6a8244eb1d5dfb9d7','Heavy Soldier','22k tris · static','Lighter heavy-infantry option.',1],
+  ['5cd263c33dc24cd0ad3b3c62905f83e0','Robot Soldier (Buffdroid)','0.7k tris · 9 animations','Tiny polycount with full animations: robot troops in large numbers.',1],
+  ['f17fef43568a421e95d445349cbbeb5e','Bipedal Combat Robot','38k tris · static','Robotic shock trooper.',1],
+  ['6c0764c2bc4c4aaa8e03ba1653f455a6','O.B. Robot Unit','125k tris · animated','Detailed robot, would need simplifying.',1],
+  ['bdb9c9cfcf9c4a5eafec9f58b170bf98','Biomechanical Mutant','26k tris · static','Armored biomechanical heavy.']]],
+ ['Recon and attack drones','Spotters that find your units and call in fire, plus armed drones.',[
+  ['294e79652f494130ad2ab00a13fdbafd','Buster Drone','17k tris · animated','Excellent quality. Recon or attack drone.'],
+  ['dd21953e81a24bd385d16eaf0c6a8ae7','Sci-Fi Drone 1.1','9k tris · 5 animations','Armed attack drone.'],
+  ['3dbf07385d1b471a96dce6de6cba97d6','Sci-Fi Camera Drone','5k tris · animated','Spotter drone.'],
+  ['09e7406fc76248a2866209025588dad0','Cyberpunk Drone','21k tris · static','Sleek design.'],
+  ['c52f367cf7ce449dbd8987bae6361fa9','Shrimp Drone','16k tris · 6 animations','Insect-like flyer.'],
+  ['8add0f00f72a489f90ce36167942ae5d','Numen Drone','33k tris · rigged','Sleek, more alien.']]],
+ ['Armor','Walkers, hover tanks and troop carriers.',[
+  ['27ba717c173a40b7841d2f2c6a89d823','Medium Mech Striker','11k tris · 41 animations','Light and fully animated. Strong pick.'],
+  ['827c7dd41ea342a5923d81a3cf6f8c0f','Combat Robot 6','88k tris · 41 animations','Heavy robot walker.'],
+  ['2483493490dc4debbc9a7d5e9c16270b','Tripod Alien Mech','16k tris · 4 animations','Three-legged heavy walker.'],
+  ['89bb80c437b74370b6c753d1e0a89c7f','Walker Mech','68k tris · animated','Big walker.'],
+  ['c2af3adf8ecb4b0db95283fbbff9b1ed','Four-Legged Autonomous Machine','22k tris · static','Four-legged walker.'],
+  ['ae42b017d4084503824746c770220a6d','Stormbringer-H4 Hover Tank','25k tris','Armored hover tank.'],
+  ['7d2ad538c8df46e49b9f896f010ca59c','V-46 Hover Tank','44k tris','Heavier hover tank.'],
+  ['fd1274a71d2144b0a02f6838a9922b87','Railgun Hover Tank','13k tris','Light, with a railgun.'],
+  ['58054ae4535042639bbb489e1b952909','Sci-Fi Infantry Combat Vehicle','78k tris','Troop carrier: drops off alien squads.',1]]],
+ ['Air power','Fighters that contest the sky and gunships that support ground troops.',[
+  ['e766136d4871441289d37d44a4bbcd3b','Space Fighter','18k tris','Very popular, clean design.'],
+  ['86d336e0fa6f40329de8cda4a71d8a17','Heavy VTOL Gunship','47k tris','Hovering gunship.'],
+  ['a45170bb77fc4c568b7d94050ecbf54c','Northstar Fighter','17k tris','Sleek fighter.'],
+  ['99c1d15965c74f3aa7b5999e2d4e42e1','Spaceship Fighter','36k tris','Aggressive shape.'],
+  ['46710480466748a88eab68cf4371e34c','Crescent Moon Glider','15k tris','Crescent-shaped, very alien.'],
+  ['7e2d1b5b9f0249cfb3111a00bf48237b','Stealth Ship','4k tris','Angular fighter.'],
+  ['f70878e00f22478a8e10099e80222d9e','Seran','17k tris','Organic-looking fighter.']]],
+ ['Navy','Warships for the harbor battle.',[
+  ['a87e002d68bb4554aa7a64b4a81a3066','Alien Battleship Concept A','58k tris','Made as an alien battleship.'],
+  ['b080465d95654c608dcd64a479cbcec3','Alien Battleship Concept B','140k tris','Same series, heavier.'],
+  ['474f62d00ed54212b37f93ce91569c53','D.S.S. Harbinger Battle Cruiser','73k tris','Very popular, detailed.'],
+  ['63ce372c1aa843e98bf1548109e055d8','Space Ship','13k tris','Popular hull design.'],
+  ['9f65375d5c6f4ebebdd0cabb1d895bbc','Pincer Battleship','23k tris · 1 animation','Claw-shaped hull.']]],
+ ['Command ship','The mothership over the city.',[
+  ['ca64482cdbb54dcab3d43e48387d7efc','Sky Cruiser RS','13k tris','Huge flying hull.'],
+  ['9b5d14c4d34d4559abdfc9a392268b8e','UFO','139k tris','Classic saucer, detailed.'],
+  ['050dae751a404f3087aac9241958e2b1','Colony Tactical Ship','53k tris','Big and detailed.'],
+  ['98937516d2604507a82b21bf4cab6a14','Starfish UFO','2k tris','Five-armed silhouette.']]],
+ ['Drop pods and field structures','What they land and build in the city: objectives to destroy.',[
+  ['75ae8e4a4eb443519724e12b8ea90ff2','Alien Pod','22k tris','Drop pods that bring squads down into the streets.'],
+  ['79ec1e91e19b49f399fdbc0714d57621','Alien Communication Tower','26k tris','Command relay: destroying it confuses nearby units.'],
+  ['d855153c0e844a49b2ccf56c77f178b5','Sci-Fi Turret (animated)','11k tris','Defensive gun emplacement.'],
+  ['ee1d740cc87a4f11b7475d97c2fab844','Zetan Pod','5k tris','Smaller supply pod.']]]
+];
+const g=document.getElementById('g');
+for(const [title,desc,items] of groups){
+  const h=document.createElement('h2');h.textContent=title+' ('+items.length+')';g.appendChild(h);
+  const p=document.createElement('p');p.textContent=desc;g.appendChild(p);
+  const grid=document.createElement('div');grid.className='grid';g.appendChild(grid);
+  for(const [id,name,info,note,isNew] of items){
+    const c=document.createElement('div');c.className='card'+(isNew?' new':'');
+    c.innerHTML=`<iframe loading="lazy" allow="autoplay; fullscreen; xr-spatial-tracking" src="https://sketchfab.com/models/${id}/embed?autostart=0&ui_theme=dark&ui_infos=0&ui_watermark=0"></iframe>
+      <div class="meta"><b></b><span></span><em></em><span><a style="color:#5fb4ff" target="_blank" href="https://sketchfab.com/3d-models/${id}">Open on Sketchfab</a> · CC BY</span></div>`;
+    c.querySelector('b').textContent=name; if(isNew){const i=document.createElement('i');i.textContent='NEW';c.querySelector('b').appendChild(i);}
+    c.querySelector('span').textContent=info;c.querySelector('em').textContent=note;grid.appendChild(c);
+  }
+}
+</script>
+</body></html>

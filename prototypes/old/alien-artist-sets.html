@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mercury 2 Artist Sets</title>
+<style>
+:root{--bg:#0a1013;--panel:#10181c;--line:#22333a;--fg:#cfdcd6;--dim:#7b908b;--acc:#e8c35a;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif;padding:16px}
+h1{font:700 26px "Arial Narrow",sans-serif;letter-spacing:.12em;margin:0 0 4px}
+p.lead{color:var(--dim);margin:0 0 8px;max-width:90ch}
+section{border-top:1px solid var(--line);margin-top:22px;padding-top:12px}
+h2{font:700 18px system-ui;margin:0}
+h2 small{font-weight:400;color:var(--dim);font-size:13px;margin-left:8px}
+.verdict{color:var(--acc);font-size:13px;margin:4px 0 10px;max-width:90ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column}
+.card iframe{width:100%;aspect-ratio:4/3;border:0;background:#000}
+.meta{padding:6px 10px 8px;display:flex;flex-direction:column;gap:2px}
+.meta b{font-size:14px}
+.meta span{color:var(--dim);font-size:12px;font-family:Consolas,monospace}
+</style></head><body>
+<h1>MERCURY 2 · ALIEN ARMY FROM A FEW ARTISTS</h1>
+<p class="lead">Instead of 14 artists, these are complete sets from single creators, so each set shares one style. All free under CC BY. Click a viewer to load it, drag to rotate.</p>
+<div id="g"></div>
+<script>
+const sets=[
+ ['hakankaraten54443','Ground armor family','The strongest find: six war machines designed as one family, all about 25k triangles. Covers hover tanks, a spider tank, assault mechs and a supply walker. This could be the whole alien armored force.',[
+  ['ae42b017d4084503824746c770220a6d','Stormbringer-H4 Hover Tank','25k tris'],
+  ['ebd5ef1895e2455998cb6e9eb827b0dd','Arachnid-Z4 Spider Tank','26k tris'],
+  ['c3a05b54da27477089aeff3cff226c9e','Magnetar Assault Combat Mech','26k tris'],
+  ['bffcffc750cf4cd6bfd44c18d491cb95','Magnetar-R2 Assault Mech','26k tris'],
+  ['2cee12e798ac49c393e4ef3b2ed0729b','Magnetar Enforcer-M5','25k tris'],
+  ['03e6665a9311410dab9d959c937d3168','MULE-X4 Heavy Logistics Walker','25k tris']]],
+ ['comrade1280','Air, navy and heavy mechs','Very popular, high-quality artist. A fighter, two capital ships, a space station and two big mechs in one consistent style. Covers the air force, the harbor warships, the command ship and super-heavy walkers.',[
+  ['e766136d4871441289d37d44a4bbcd3b','Space Fighter','18k tris · fighter'],
+  ['63ce372c1aa843e98bf1548109e055d8','Space Ship','13k tris · gunship or warship'],
+  ['474f62d00ed54212b37f93ce91569c53','D.S.S. Harbinger Battle Cruiser','73k tris · warship or command ship'],
+  ['db9e338f04ae402c82f8ebdf12b55f9e','Gangut Space Hub','15k tris · command ship core'],
+  ['6eba9b1addb7411a85b0c86e41a39a2e','Mech M-6k','193k tris · super-heavy walker (needs simplifying)'],
+  ['2694c68765aa4f67ab81a259ff39d654','Mech TL-22','145k tris · heavy walker (needs simplifying)']]],
+ ['Comitre','Infantry and drone','The red and orange troopers from before, plus a matching drone by the same artist.',[
+  ['fb1ccfc18e3a446683bdd029c36bb000','Alien Red Trooper','45k tris · rifleman'],
+  ['6a72ebc33013471b932af0de1df7e623','Alien Orange Trooper','45k tris · squad leader'],
+  ['605f3721b47742ec9add89832352a6dc','Drone Black Version','144k tris · drone (needs simplifying)']]],
+ ['larrynguyen','Alternative: warships, mech, tank, fighter','The two alien battleships plus original vehicles in the same hand. (I skipped this artist\'s fan models of existing games.)',[
+  ['a87e002d68bb4554aa7a64b4a81a3066','Alien Battleship Concept A','58k tris'],
+  ['b080465d95654c608dcd64a479cbcec3','Alien Battleship Concept B','140k tris'],
+  ['c56fcbd4a529495a98484f4be48529ef','XA-01 Hellhound','116k tris'],
+  ['da28f3c36605401a85e29225e5803230','Light Assault Mech Aster','143k tris'],
+  ['a145b83624a44405b20ae0df07e021ca','Federation Strike Fighter F-79H','56k tris'],
+  ['998d0ac9110c4a21a5a9b5432457ecee','M42 Perun Heavy Tank','164k tris']]],
+ ['BENOM','Alternative: rigged mech packs','Three packs of rigged mechs in one style. Heavy files, but every mech can be posed and animated.',[
+  ['b00fcfba73bb4a00a616fa9c775fa756','Rigged Mechs Pack','452k tris · several mechs'],
+  ['1b1b871431784395b22100610bb3ac8e','Rigged Mechs Pack #2','251k tris'],
+  ['c6c1f4925b0644d5b1eb2329cce0544f','Rigged Mechs Pack #3','296k tris']]],
+ ['quaternius','Alternative: one complete stylized kit','Everything from one artist (ships, mechs, enemies, soldiers, buildings), but cartoony low-poly. Fully consistent, clashes with the realistic military models.',[
+  ['84c108ff2bcf4d4cbf2adff74a942822','Ultimate Space Kit','186k tris · 80+ models']]]
+];
+const g=document.getElementById('g');
+for(const [artist,title,verdict,items] of sets){
+  const s=document.createElement('section');
+  s.innerHTML='<h2></h2><p class="verdict"></p><div class="grid"></div>';
+  s.querySelector('h2').textContent=title; const sm=document.createElement('small'); sm.textContent='by '+artist+' · '+items.length+' models'; s.querySelector('h2').appendChild(sm);
+  s.querySelector('.verdict').textContent=verdict;
+  const grid=s.querySelector('.grid');
+  for(const [id,name,info] of items){
+    const c=document.createElement('div');c.className='card';
+    c.innerHTML=`<iframe loading="lazy" allow="autoplay; fullscreen; xr-spatial-tracking" src="https://sketchfab.com/models/${id}/embed?autostart=0&ui_theme=dark&ui_infos=0&ui_watermark=0"></iframe><div class="meta"><b></b><span></span></div>`;
+    c.querySelector('b').textContent=name;c.querySelector('span').textContent=info+' · CC BY';grid.appendChild(c);
+  }
+  g.appendChild(s);
+}
+</script>
+</body></html>

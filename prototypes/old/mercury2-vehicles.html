@@ -1,0 +1,310 @@
+<title>Mercury 2 Vehicle Styles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Barlow:wght@400;500&display=swap">
+<style>
+/* Layout: comparison grid. One row per vehicle, one column per art style. Same ops-console identity as the game preview, single dark look. */
+:root{
+  --bg:#0a1013; --panel:#10181c; --panel2:#141f24; --line:#22333a; --fg:#cfdcd6; --dim:#7b908b; --faint:#4a5d5d; --accent:#5fb4ff; --elite:#e8c35a;
+  --display:"Saira Condensed","Arial Narrow",sans-serif; --mono:"Share Tech Mono",ui-monospace,Consolas,monospace; --body:"Barlow",system-ui,sans-serif;
+  color-scheme:dark;
+}
+html,body{background:var(--bg);color:var(--fg)}
+body{font-family:var(--body);font-size:14px;padding-inline:16px;padding-block:14px 32px}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 28px;border-bottom:1px solid var(--line);padding-bottom:12px}
+h1{margin:0;font-family:var(--display);font-weight:700;font-size:30px;letter-spacing:.14em;line-height:1}
+h1 small{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--dim);font-weight:400;margin-top:5px}
+header p{margin:0;max-width:62ch;color:var(--dim);line-height:1.45}
+.controls{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-family:var(--mono);font-size:12px;color:var(--dim)}
+.seg{display:flex;border:1px solid var(--line)}
+.seg button{background:none;border:0;color:var(--dim);font-family:var(--mono);font-size:12px;padding:6px 10px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--panel2);color:var(--fg)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.grid{display:grid;grid-template-columns:200px repeat(3,minmax(0,1fr));gap:10px}
+.colhead{background:var(--panel);border:1px solid var(--line);padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.colhead b{font-family:var(--display);font-weight:600;font-size:17px;letter-spacing:.08em;text-transform:uppercase}
+.colhead span{color:var(--dim);font-size:13px;line-height:1.4}
+.colhead .n{font-family:var(--mono);font-size:11px;color:var(--accent);letter-spacing:.1em}
+.vlabel{display:flex;flex-direction:column;gap:6px;padding:4px 2px;min-width:0}
+.vlabel h2{margin:0;font-family:var(--display);font-weight:700;font-size:21px;letter-spacing:.05em;line-height:1.05;text-wrap:balance}
+.vlabel .dim{font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.04em}
+.vlabel p{margin:0;font-size:13px;line-height:1.45;color:var(--fg)}
+.vlabel p::before{content:"LOOK FOR";display:block;font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--elite);margin-bottom:2px}
+figure{margin:0;align-self:start;position:relative;border:1px solid var(--line);background:var(--panel);overflow:hidden;min-width:0}
+figure canvas{display:block;width:100%;aspect-ratio:4/3}
+figure.px canvas{image-rendering:pixelated;image-rendering:crisp-edges}
+figure.d3 canvas{cursor:grab;touch-action:pan-y}
+figure.d3 canvas:active{cursor:grabbing}
+figcaption{position:absolute;left:8px;top:6px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:rgba(207,220,214,.75);text-shadow:0 1px 2px #000;pointer-events:none}
+figcaption .m{display:none}
+.foot{background:var(--panel);border:1px solid var(--line);padding:12px 14px;display:flex;flex-direction:column;gap:6px;max-width:80ch}
+.foot h3{margin:0;font-family:var(--display);font-weight:600;font-size:16px;letter-spacing:.08em;text-transform:uppercase}
+.foot p{margin:0;color:var(--dim);line-height:1.5}
+@media (max-width:900px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .colhead{display:none}
+  figcaption .m{display:inline}
+  .vlabel{padding-top:14px;border-top:1px solid var(--line)}
+}
+</style>
+
+<div class="wrap">
+<header>
+  <h1>MERCURY 2<small>VEHICLE STYLE STUDY</small></h1>
+  <p>The same five vehicles in three art styles. Every version is built from the same model, so you're comparing how each style reads rather than three different drawings. Drag the 3D views to turn them.</p>
+  <div class="controls">
+    <span>Sprite size</span>
+    <div class="seg" id="res"><button data-r="64" aria-pressed="false">Small</button><button data-r="128" aria-pressed="true">Large</button></div>
+    <span>Spin</span>
+    <div class="seg" id="spin"><button data-s="1" aria-pressed="true">On</button><button data-s="0" aria-pressed="false">Off</button></div>
+  </div>
+</header>
+
+<div class="grid" id="grid">
+  <div></div>
+  <div class="colhead"><span class="n">OPTION 1</span><b>Top-down pixel</b><span>Cheapest. One sprite, rotated freely. Only the shape from above reads.</span></div>
+  <div class="colhead"><span class="n">OPTION 2</span><b>Angled pixel</b><span>Classic strategy look. Side profile shows. Needs 8 facings per unit, shown here stepping round.</span></div>
+  <div class="colhead"><span class="n">OPTION 3</span><b>Low-poly 3D</b><span>Readable from any angle, with free rotation and zoom. Drag to turn.</span></div>
+</div>
+
+<div class="foot">
+  <h3>Option 4: free downloaded models</h3>
+  <p>Not shown here. Showing it means downloading model files from sites like Sketchfab. I'd only do that with your OK, after checking each model's license. Those models would replace the option 3 models while the game stays the same.</p>
+  <p>The pixel versions here are the 3D models rendered small. Many studios make sprites this way. A hand-pixeled cleanup pass would sharpen them further.</p>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+const PI=Math.PI;
+/* ---------- geometry helpers (meters; +x forward, +y up, +z port) ---------- */
+const MATS={};
+function mat(c,shiny){const k=c+(shiny||'');return MATS[k]||(MATS[k]=new THREE.MeshPhongMaterial({color:c,flatShading:true,shininess:shiny||6}))}
+function add(g,geo,c,x=0,y=0,z=0,shiny){const m=new THREE.Mesh(geo,mat(c,shiny));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m}
+function box(g,c,x0,x1,y0,y1,z0,z1){const a=Math.min(x0,x1),b=Math.max(x0,x1),e=Math.min(z0,z1),f=Math.max(z0,z1);
+  return add(g,new THREE.BoxGeometry(b-a,y1-y0,f-e),c,(a+b)/2,(y0+y1)/2,(e+f)/2)}
+function side(g,c,pts,w,z=0){const s=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],p[1])));const geo=new THREE.ExtrudeGeometry(s,{depth:w,bevelEnabled:false});geo.translate(0,0,-w/2);return add(g,geo,c,0,0,z)}
+function plan(g,c,pts,y0,y1){const s=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1])));const geo=new THREE.ExtrudeGeometry(s,{depth:y1-y0,bevelEnabled:false});geo.rotateX(-PI/2);geo.translate(0,y0,0);return add(g,geo,c)}
+function mirror(half){return half.concat(half.slice().reverse().map(p=>[p[0],-p[1]]))}
+function cylX(g,c,r0,r1,x0,x1,y,z,seg=12){const geo=new THREE.CylinderGeometry(r1,r0,x1-x0,seg);geo.rotateZ(-PI/2);return add(g,geo,c,(x0+x1)/2,y,z)}
+function cylY(g,c,r0,r1,y0,y1,x,z,seg=12){return add(g,new THREE.CylinderGeometry(r1,r0,y1-y0,seg),c,x,(y0+y1)/2,z)}
+function cylZ(g,c,r,x,y,z,w,seg=14){const geo=new THREE.CylinderGeometry(r,r,w,seg);geo.rotateX(PI/2);return add(g,geo,c,x,y,z)}
+
+/* ---------- M1A2 Abrams ---------- */
+function abrams(){
+  const g=new THREE.Group(),T='#b39b6e',T2='#98825a',Dk='#2c2b26',Gn='#4d4c42';
+  for(const s of[1,-1]){
+    box(g,Dk,-3.85,3.65,0.06,0.95,s*1.18,s*1.84);
+    for(let i=0;i<7;i++)cylZ(g,Gn,0.36,-2.75+i*0.9,0.42,s*1.52,0.56);
+    cylZ(g,Gn,0.42,-3.5,0.72,s*1.52,0.56);cylZ(g,Gn,0.34,3.35,0.64,s*1.52,0.56);
+    box(g,T,-3.3,3.75,0.58,1.15,s*1.84,s*1.9);
+    box(g,T,-3.95,3.8,1.1,1.2,s*1.15,s*1.9);
+    box(g,T2,0.6,1.15,1.9,2.17,s*1.78,s*1.98);
+  }
+  side(g,T,[[-3.95,0.4],[3.0,0.4],[3.95,0.95],[3.9,1.12],[1.6,1.42],[-3.95,1.42]],2.4);
+  box(g,Dk,-4.02,-3.92,0.7,1.35,-1.0,1.0);
+  box(g,Dk,2.1,2.5,1.36,1.44,-0.35,0.35);
+  const tur=mirror([[2.25,0.42],[1.0,1.82],[-1.75,1.88],[-2.0,1.6]]);
+  plan(g,T,tur,1.42,2.25);
+  plan(g,T,tur.map(p=>[p[0]*0.94-0.05,p[1]*0.93]),2.25,2.33);
+  box(g,T2,-3.05,-2.0,1.65,2.18,-1.58,1.58);box(g,Dk,-2.98,-2.06,1.75,2.2,-1.5,1.5);
+  box(g,T2,1.9,2.55,1.6,2.15,-0.42,0.42);
+  cylX(g,Gn,0.12,0.1,2.5,7.6,1.88,0);cylX(g,Gn,0.15,0.15,4.4,5.0,1.88,0);
+  cylY(g,T2,0.42,0.4,2.33,2.6,-0.35,-0.8);box(g,Dk,-0.3,0.2,2.6,2.78,-0.9,-0.7);cylX(g,Dk,0.04,0.04,0.2,1.2,2.72,-0.8);
+  cylY(g,T2,0.36,0.34,2.33,2.45,-0.35,0.78);cylX(g,Dk,0.035,0.035,-0.1,0.9,2.6,1.05);
+  box(g,T2,0.3,0.8,2.33,2.72,0.95,1.35);box(g,Dk,0.8,0.84,2.45,2.68,1.0,1.3);
+  box(g,T2,0.7,1.4,2.33,2.68,-1.35,-0.9);box(g,Dk,1.4,1.44,2.4,2.62,-1.3,-0.95);
+  for(const s of[1,-1])cylY(g,Dk,0.02,0.015,2.3,4.1,-1.55,s*1.45,4);
+  return g;
+}
+/* ---------- UH-60M Black Hawk ---------- */
+function blackhawk(){
+  const g=new THREE.Group(),O='#3d4337',Gl='#1c2429',Dk='#23261f';
+  side(g,O,[[5.9,0.95],[5.55,0.55],[4.4,0.35],[-2.3,0.35],[-2.9,0.95],[-3.1,2.2],[-0.6,2.6],[3.0,2.6],[4.3,2.2],[5.4,1.7],[5.9,1.3]],2.2);
+  side(g,Gl,[[5.93,1.28],[5.43,1.72],[4.3,2.24],[3.95,2.05],[4.7,1.35]],2.26);
+  for(const s of[1,-1]){box(g,Gl,0.7,1.6,1.5,2.0,s*1.1,s*1.14);box(g,Gl,2.4,3.1,1.45,1.95,s*1.1,s*1.14);
+    box(g,O,-1.8,1.6,2.55,3.15,s*0.25,s*0.95);box(g,Dk,1.6,1.72,2.62,3.08,s*0.32,s*0.88);box(g,Dk,-2.35,-1.8,2.62,3.0,s*0.5,s*1.08);
+    box(g,Dk,3.5,3.7,0.3,0.6,s*1.05,s*1.4);cylZ(g,Dk,0.32,3.6,0.32,s*1.48,0.22);}
+  box(g,O,-1.5,1.8,2.6,3.05,-0.3,0.3);
+  cylY(g,Dk,0.18,0.18,3.0,3.5,0.3,0);cylY(g,Dk,0.45,0.45,3.45,3.65,0.3,0);
+  cylX(g,O,0.28,0.62,-9.6,-2.8,1.95,0,10);
+  side(g,O,[[-9.3,1.9],[-10.4,4.1],[-11.0,4.1],[-10.3,1.9]],0.28);
+  box(g,O,-10.6,-9.6,1.93,2.03,-2.2,2.2);
+  box(g,Dk,-8.7,-8.5,0.25,1.65,-0.06,0.06);cylZ(g,Dk,0.2,-8.6,0.2,0,0.14);
+  const rotor=new THREE.Group();rotor.position.set(0.3,3.62,0);
+  for(let k=0;k<4;k++){const geo=new THREE.BoxGeometry(7.9,0.06,0.53);geo.translate(4.35,0,0);const b=new THREE.Mesh(geo,mat(Dk));b.rotation.y=k*PI/2;b.castShadow=true;rotor.add(b)}
+  g.add(rotor);
+  const tr=new THREE.Group();tr.position.set(-10.62,3.45,0.3);
+  for(let k=0;k<4;k++){const geo=new THREE.BoxGeometry(0.2,1.55,0.04);geo.translate(0,0.8,0);const b=new THREE.Mesh(geo,mat(Dk));b.rotation.z=k*PI/2;tr.add(b)}
+  g.add(tr);
+  g.userData.spin=[[rotor,'y',6],[tr,'z',18]];
+  return g;
+}
+/* ---------- F/A-18E Super Hornet ---------- */
+function hornet(){
+  const g=new THREE.Group(),G='#99a1a8',G2='#8a9299',Dk='#4f565c',Gl='#26323b';
+  plan(g,G,[[6.6,0.5],[4.6,1.0],[2.4,1.45],[0.6,1.65],[-6.6,1.65],[-8.7,1.15],[-8.7,-1.15],[-6.6,-1.65],[0.6,-1.65],[2.4,-1.45],[4.6,-1.0],[6.6,-0.5]],0.95,1.55);
+  cylX(g,G,0.66,0.62,3.6,6.8,1.3,0,14);
+  const cone=new THREE.ConeGeometry(0.62,2.6,14);cone.rotateZ(-PI/2);add(g,cone,G2,8.1,1.3,0);
+  side(g,G,[[6.0,1.5],[4.2,2.05],[-1,2.05],[-6.5,1.6],[-6.5,1.5]],1.3);
+  const can=add(g,new THREE.SphereGeometry(1,16,10),Gl,4.4,2.0,0,60);can.scale.set(1.8,0.55,0.52);
+  for(const s of[1,-1]){
+    plan(g,G,[[1.3,s*1.6],[-2.7,s*6.8],[-4.3,s*6.8],[-4.8,s*1.6]],1.12,1.27);
+    cylX(g,'#d8d8d0',0.08,0.08,-4.8,-1.6,1.12,s*6.9,8);
+    plan(g,G,[[-6.4,s*1.5],[-8.7,s*4.1],[-9.7,s*4.1],[-9.5,s*1.5]],1.2,1.3);
+    const v=side(g,G,[[-5.4,1.55],[-7.9,4.7],[-9.0,4.7],[-8.9,1.55]],0.14,s*0.7);v.rotation.x=s*0.35;
+    cylX(g,Dk,0.55,0.5,-9.6,-8.7,1.25,s*0.6,12);
+    box(g,Dk,1.0,2.6,0.72,1.2,s*0.8,s*1.45);
+  }
+  cylX(g,'#b5bcc2',0.38,0.38,-2,2.5,0.55,0,10);
+  return g;
+}
+/* ---------- Nimitz-class carrier ---------- */
+function carrier(){
+  const g=new THREE.Group(),H='#737b80',Dk='#24282b',Dck='#383c3f',E='#2e3235',W='#e3e3da',Y='#d9b84a';
+  side(g,H,[[-158,0],[148,0],[168,25],[-161,25],[-161,9]],40);
+  box(g,H,-120,30,17,25,18,36);
+  plan(g,Dck,[[168,12],[166,-12],[150,-20],[60,-25],[-140,-23],[-163,-17],[-163,18],[-150,24],[-110,38.5],[-10,39],[40,30],[110,22],[150,18]],25,27.5);
+  const line=(x0,z0,x1,z1,w,c,dash)=>{const L=Math.hypot(x1-x0,z1-z0),a=Math.atan2(-(z1-z0),x1-x0);const n=dash?Math.floor(L/dash/2):1;
+    for(let i=0;i<n;i++){const t0=dash?i*2*dash/L:0,t1=dash?(i*2+1)*dash/L:1;const m=add(g,new THREE.BoxGeometry(L*(t1-t0),0.12,w),c,x0+(x1-x0)*(t0+t1)/2,27.56,z0+(z1-z0)*(t0+t1)/2);m.rotation.y=a;m.castShadow=false}};
+  line(-158,14,30,36,0.8,W);line(-162,-12,40,12,0.8,W);line(-160,1,35,24,0.7,W,5);
+  line(60,-8,165,-8,0.6,'#a9a9a0');line(60,4,165,2,0.6,'#a9a9a0');line(-40,18,40,28,0.6,'#a9a9a0');
+  line(-60,-20,150,-17,0.5,Y);line(-150,-19,-60,-20,0.5,Y);
+  box(g,E,15,31,27.5,27.6,-24.8,-12.5);box(g,E,36,52,27.5,27.6,-24.8,-12.5);box(g,E,-72,-56,27.5,27.6,-23,-11);box(g,E,-132,-116,27.5,27.6,27,38);
+  box(g,H,-36,-10,27.5,45,-24,-16);
+  box(g,H,-33,-14,45,52,-25,-15);box(g,Dk,-33.3,-13.7,47,49,-25.3,-14.7);
+  box(g,H,-30,-22,52,58,-22.5,-17.5);
+  box(g,H,-27.5,-24.5,58,73,-21.5,-18.5);
+  box(g,Dk,-28,-24,63,67,-24,-16);box(g,H,-26.5,-25.5,71,71.8,-27,-13);
+  box(g,'#e6e6e0',-20,-16,52,55,-21,-19);
+  for(const [x,z] of[[160,-17],[-158,19],[-150,-21]]){cylY(g,'#e6e6e0',1.4,1.4,25,27.5,x,z);}
+  for(const [x,z,r] of[[148,-14,0.5],[133,-15,0.5],[118,-15.5,0.5],[103,-16,0.5],[150,-7.5,0],[-62,-17,2.6],[-82,-17,2.6],[-102,-16.5,2.6],[-122,-16,2.6],[80,14,-0.4]]){
+    const j=hornet();j.position.set(x,27.33,z);j.rotation.y=r;j.traverse(o=>{if(o.isMesh)o.castShadow=true});g.add(j);}
+  return g;
+}
+/* ---------- Arleigh Burke-class destroyer ---------- */
+function destroyer(){
+  const g=new THREE.Group(),H='#7c8388',D='#5a5f63',Dk='#2a2f33',P='#3a4248',Wt='#e6e6e0';
+  const hull=[[78,0],[55,7],[20,10],[-77,9.2],[-77,-9.2],[20,-10],[55,-7]];
+  plan(g,H,hull,0,9);
+  plan(g,H,[[78,0],[55,7],[20,10],[-50,9.4],[-50,-9.4],[20,-10],[55,-7]],9,11);
+  plan(g,D,[[76.5,0],[54.5,6.6],[20,9.5],[-49.5,8.9],[-49.5,-8.9],[20,-9.5],[54.5,-6.6]],11,11.05);
+  plan(g,'#6a7074',[[-50.5,8.9],[-76.5,8.7],[-76.5,-8.7],[-50.5,-8.9]],9,9.06);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(3.4,3.9,28),new THREE.MeshBasicMaterial({color:Wt}));ring.rotation.x=-PI/2;ring.position.set(-64,9.1,0);g.add(ring);
+  plan(g,H,[[36,0],[30,7.25],[8,7.25],[8,-7.25],[30,-7.25]],11,24);
+  plan(g,H,[[31,0],[27,6],[15,6],[15,-6],[27,-6]],24,28);
+  box(g,Dk,27.4,30.6,25.8,27.2,-4.5,4.5);
+  const panel=(x,y,z,th,r)=>{const geo=new THREE.CylinderGeometry(r,r,0.4,8);geo.rotateX(PI/2);const m=add(g,geo,P,x,y,z);m.rotation.y=th};
+  panel(33.25,17.5,3.75,0.877,3.1);panel(33.25,17.5,-3.75,2.265,3.1);
+  plan(g,H,[[-20,6.5],[-40,6.5],[-46,0],[-40,-6.5],[-20,-6.5]],11,19);
+  panel(-43.25,15,3.4,-0.82,2.8);panel(-43.25,15,-3.4,-2.32,2.8);
+  const mast=add(g,new THREE.CylinderGeometry(0.45,0.9,20,6),H,17-Math.sin(0.2)*10,28+Math.cos(0.2)*10,0);mast.rotation.z=0.2;
+  box(g,H,12.4,13.6,43,43.6,-6.5,6.5);box(g,Dk,13,15,38,40,-1.5,1.5);
+  for(const [x0,x1] of[[-4,4],[-29,-22]]){side(g,H,[[x1,11],[x1-1.5,23],[x0-1.5,23],[x0,11]],7.5);box(g,Dk,x0-1.4,x1-1.6,22.9,23.3,-3.3,3.3)}
+  const gun=side(g,H,[[3.5,0],[2.5,2.4],[-2.2,2.4],[-2.6,0]],3.6);gun.position.set(58,11,0);
+  cylX(g,H,0.28,0.2,60.5,68,12.5,0,8);
+  box(g,Dk,40,52,11,11.15,-3.5,3.5);box(g,Dk,-48,-56,9.4,9.55,-3.5,3.5);box(g,H,-48,-56,9,9.4,-3.6,3.6);
+  for(let i=0;i<5;i++){box(g,'#4b5156',40.5+i*2.3,41,11.15,11.2,-3.4,3.4)}
+  cylY(g,Wt,1.1,1.1,24,25.6,33.2,0);add(g,new THREE.SphereGeometry(1.2,10,8),Wt,33.2,26.3,0);
+  cylY(g,Wt,1.1,1.1,19,20.6,-42,0);add(g,new THREE.SphereGeometry(1.2,10,8),Wt,-42,21.3,0);
+  for(const s of[1,-1]){box(g,Wt,-12,-6,11,13,s*7.2,s*8.8);box(g,H,-16,-9,11,12.2,s*2,s*4.5)}
+  return g;
+}
+
+const VEH=[
+ {name:'M1A2 Abrams',dim:'ARMY · MAIN BATTLE TANK · 9.8 M',look:'Flat, angular turret with a wedge front. Big storage rack on the turret back. Long 120 mm gun. Seven road wheels behind the side skirts.',build:abrams,ground:'#6a6450',pix:'#57533f',el:0.42},
+ {name:'UH-60M Black Hawk',dim:'ARMY · UTILITY HELICOPTER · 19.8 M',look:'Four-blade main rotor. Tail rotor on the right of the tail fin. Two engine housings on the roof. Wheels under the cockpit, tail wheel under the boom.',build:blackhawk,ground:'#5a5e55',pix:'#4c5049',el:0.4},
+ {name:'F/A-18E Super Hornet',dim:'NAVY · CARRIER FIGHTER · 18.3 M',look:'Twin tails leaning outward. Long wing-root extensions running up beside the cockpit. Square intakes under the wing roots. Missile rails on the wingtips.',build:hornet,ground:'#43474a',pix:'#3a3e41',el:0.5},
+ {name:'Nimitz-class carrier',dim:'NAVY · AIRCRAFT CARRIER · 333 M',look:'Landing deck angled off to the left. Island on the right side, behind the middle. Elevators cut into the deck edge. Parked Super Hornets for scale.',build:carrier,ground:'#22404e',pix:'#22404e',water:6,el:0.5},
+ {name:'Arleigh Burke-class destroyer',dim:'NAVY · GUIDED-MISSILE DESTROYER · 155 M',look:'Slab-sided superstructure with four flat eight-sided radar panels. Two raked funnels. 5-inch gun on the bow, helicopter deck at the stern.',build:destroyer,ground:'#22404e',pix:'#22404e',water:3.5,el:0.36}
+];
+
+/* ---------- renderers ---------- */
+const BIG_W=640,BIG_H=480;
+const big=new THREE.WebGLRenderer({antialias:true});big.setPixelRatio(1);big.setSize(BIG_W,BIG_H,false);
+big.shadowMap.enabled=true;big.shadowMap.type=THREE.PCFSoftShadowMap;big.setClearColor('#131b1f');
+const small=new THREE.WebGLRenderer({antialias:false,alpha:true});small.setPixelRatio(1);small.setClearColor(0x000000,0);
+let SW=128,SH=96;small.setSize(SW,SH,false);
+const tmp=document.createElement('canvas'),tctx=tmp.getContext('2d',{willReadFrequently:true});
+function groundTex(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');const gr=x.createRadialGradient(128,128,20,128,128,128);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.55,'rgba(255,255,255,.95)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(c)}
+const gtex=groundTex();
+
+const grid=document.getElementById('grid');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let spin=!reduce;
+VEH.forEach(v=>{
+  const scene=new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xdfe8ee,0x4a4636,0.72));
+  const sun=new THREE.DirectionalLight(0xffffff,0.85);scene.add(sun);
+  const model=v.build();const pivot=new THREE.Group();pivot.add(model);scene.add(pivot);
+  const bb=new THREE.Box3().setFromObject(model),c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());
+  model.position.x-=c.x;model.position.z-=c.z;
+  const r=Math.max(sz.x,sz.z)/2*1.02,cy=v.water?Math.max(c.y,v.water+sz.y*0.18):c.y;
+  sun.position.set(-0.55*r*3,1.0*r*3,0.4*r*3);
+  Object.assign(sun.shadow.camera,{left:-r*1.3,right:r*1.3,top:r*1.3,bottom:-r*1.3,near:r*0.1,far:r*8});sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0004;sun.shadow.normalBias=r*0.002;
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(r*9,r*9),new THREE.MeshLambertMaterial({color:v.ground,map:gtex,transparent:true}));
+  ground.rotation.x=-PI/2;ground.position.y=v.water||0;ground.receiveShadow=true;scene.add(ground);
+  const persp=new THREE.PerspectiveCamera(30,BIG_W/BIG_H,r*0.05,r*30);
+  const h=v.water?r*0.62:Math.max(r,sz.y*0.8);
+  const ortho=new THREE.OrthographicCamera(-h*4/3,h*4/3,h,-h,0.1,r*20);
+  const top=new THREE.OrthographicCamera(-r*4/3,r*4/3,r,-r,0.1,r*20);top.position.set(0,r*6,0);top.up.set(1,0,0);top.lookAt(0,0,0);
+  // DOM
+  const lab=document.createElement('div');lab.className='vlabel';
+  lab.innerHTML=`<h2></h2><span class="dim"></span><p></p>`;lab.children[0].textContent=v.name;lab.children[1].textContent=v.dim;lab.children[2].textContent=v.look;grid.appendChild(lab);
+  const mk=(cls,cap)=>{const f=document.createElement('figure');f.className=cls;const cv=document.createElement('canvas');const fc=document.createElement('figcaption');fc.innerHTML=cap;f.append(cv,fc);grid.appendChild(f);return cv};
+  const cTop=mk('px','<span class="m">OPTION 1 · </span>TOP-DOWN PIXEL'),cIso=mk('px','<span class="m">OPTION 2 · </span>ANGLED PIXEL'),c3=mk('d3','<span class="m">OPTION 3 · </span>LOW-POLY 3D · DRAG');
+  [cTop,cIso].forEach(cv=>{cv.style.background=v.pix});
+  c3.width=BIG_W;c3.height=BIG_H;
+  Object.assign(v,{scene,model,pivot,ground,persp,ortho,top,r,cy,cTop,cIso,c3,az:0.75,el:v.el,drag:null,idle:0,visible:true,facing:0});
+  c3.addEventListener('pointerdown',e=>{v.drag={x:e.clientX,y:e.clientY};c3.setPointerCapture(e.pointerId)});
+  c3.addEventListener('pointermove',e=>{if(!v.drag)return;v.az+=(e.clientX-v.drag.x)*0.01;v.el=Math.max(0.06,Math.min(1.45,v.el+(e.clientY-v.drag.y)*0.006));v.drag={x:e.clientX,y:e.clientY};v.idle=3});
+  c3.addEventListener('pointerup',()=>v.drag=null);c3.addEventListener('pointercancel',()=>v.drag=null);
+});
+const io=new IntersectionObserver(es=>es.forEach(e=>{const v=VEH.find(v=>v.c3===e.target);if(v)v.visible=e.isIntersecting}));
+VEH.forEach(v=>io.observe(v.c3));
+
+function outline(cv){
+  tmp.width=SW;tmp.height=SH;tctx.clearRect(0,0,SW,SH);tctx.drawImage(small.domElement,0,0);
+  const im=tctx.getImageData(0,0,SW,SH),d=im.data,a=new Uint8Array(SW*SH);
+  for(let i=0;i<SW*SH;i++){a[i]=d[i*4+3]>40?1:0;if(a[i])d[i*4+3]=255;else d[i*4+3]=0}
+  for(let y=0;y<SH;y++)for(let x=0;x<SW;x++){const i=y*SW+x;if(a[i])continue;
+    if((x>0&&a[i-1])||(x<SW-1&&a[i+1])||(y>0&&a[i-SW])||(y<SH-1&&a[i+SW])){d[i*4]=14;d[i*4+1]=16;d[i*4+2]=15;d[i*4+3]=255}}
+  if(cv.width!==SW){cv.width=SW;cv.height=SH}
+  cv.getContext('2d').putImageData(im,0,0);
+}
+function setRes(n){SW=n;SH=n*3/4;small.setSize(SW,SH,false);document.querySelectorAll('#res button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.r===n)))}
+document.querySelectorAll('#res button').forEach(b=>b.onclick=()=>setRes(+b.dataset.r));
+document.querySelectorAll('#spin button').forEach(b=>b.onclick=()=>{spin=b.dataset.s==='1';document.querySelectorAll('#spin button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+
+let last=performance.now(),t=0,stepT=0;
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(spin){t+=dt;stepT+=dt}
+  const stepped=stepT>1.3;if(stepped)stepT=0;
+  for(const v of VEH){
+    (v.model.userData.spin||[]).forEach(([o,ax,sp])=>o.rotation[ax]+=dt*sp);
+    if(v.model.children)v.model.traverse(o=>{if(o!==v.model&&o.userData.spin)o.userData.spin.forEach(([q,ax,sp])=>q.rotation[ax]+=dt*sp)});
+    if(stepped)v.facing=(v.facing+1)%8;
+    if(!v.visible)continue;
+    v.ground.visible=false;
+    // option 1: top-down, free rotation
+    v.pivot.rotation.y=t*0.35;small.render(v.scene,v.top);outline(v.cTop);
+    // option 2: isometric, 8 facings
+    v.pivot.rotation.y=v.facing*PI/4+PI/8;
+    const e=Math.atan(0.5),d=v.r*6;v.ortho.position.set(Math.cos(e)*Math.cos(PI/4)*d,v.cy+Math.sin(e)*d,Math.cos(e)*Math.sin(PI/4)*d);v.ortho.lookAt(0,v.cy,0);
+    small.render(v.scene,v.ortho);outline(v.cIso);
+    // option 3: 3D
+    v.pivot.rotation.y=0;v.ground.visible=true;
+    if(v.idle>0)v.idle-=dt;else if(spin&&!v.drag)v.az+=dt*0.25;
+    const dist=v.r/Math.sin(15*PI/180)*(v.water?0.72:0.95);
+    v.persp.position.set(Math.cos(v.el)*Math.cos(v.az)*dist,v.cy+Math.sin(v.el)*dist,Math.cos(v.el)*Math.sin(v.az)*dist);v.persp.lookAt(0,v.cy,0);
+    big.render(v.scene,v.persp);v.c3.getContext('2d').drawImage(big.domElement,0,0);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>

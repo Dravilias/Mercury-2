@@ -1,0 +1,20 @@
+# Godot cache (rebuilt by --import)
+godot/.godot/
+# local zip backups
+backup/
+# Python caches
+__pycache__/
+*.pyc
+# Blender autosaves
+*.blend1
+# over GitHub's 100 MB file limit (source download; the game uses game/assets/md stryker)
+models/stryker.glb
+# Claude Code local settings
+.claude/
+# kept local only: notes and screenshots/renders
+*.md
+docs/godot_shots/
+docs/screenshots/
+docs/shots/
+blender/renders/
+prototypes/**/*.png

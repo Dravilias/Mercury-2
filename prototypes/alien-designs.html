@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mercury 2 Unit Designs</title>
+<style>
+:root{--bg:#0a0d10;--panel:#11161a;--line:#232d33;--fg:#d6dcd8;--dim:#7d8a86;--red:#d8452e;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif;padding:16px}
+h1{font:700 28px "Arial Narrow",sans-serif;letter-spacing:.14em;margin:0}
+.lead{color:var(--dim);max-width:92ch;margin:4px 0 18px}
+.unit{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--red);padding:12px;margin-bottom:14px}
+@media (max-width:900px){.unit{grid-template-columns:1fr}}
+.unit img.hi{width:100%;display:block;border:1px solid var(--line)}
+.side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.side h2{margin:0;font:700 20px "Arial Narrow",sans-serif;letter-spacing:.08em}
+.side .size{font-family:Consolas,monospace;font-size:12px;color:var(--red);letter-spacing:.06em}
+.side p{margin:0;color:var(--fg);max-width:60ch}
+.sprites{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;background:#1e2022;border:1px solid var(--line);padding:8px}
+.sprites img,.lineup img{max-width:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.lineup{overflow-x:auto;background:#1e2022;border:1px solid var(--line);margin-bottom:10px}
+.lineup img{max-width:none}
+.group{font:700 22px "Arial Narrow",sans-serif;letter-spacing:.14em;margin:26px 0 10px;color:var(--red)}
+.views{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.views button{font:600 13px system-ui,sans-serif;padding:8px 14px;background:var(--panel);color:var(--fg);border:1px solid var(--line);cursor:pointer}
+.views button[aria-pressed=true]{border-color:var(--red);color:#fff;background:#2a1714}
+body.artist .built{display:none}
+.cap{font-size:11px;color:var(--dim);font-family:Consolas,monospace;letter-spacing:.05em}
+</style></head><body>
+<h1>MERCURY 2 · UNIT DESIGNS</h1>
+<p class="lead">Every unit with a clean render (left) and angled pixel sprites from four directions (right). "Artist-made" shows only the downloaded models exactly as their authors made them; "Everything" adds the units built in Blender (aliens, city vehicles and a few military vehicles).</p>
+<div class="views"><button id="vArtist" aria-pressed="true">Artist-made models</button><button id="vAll" aria-pressed="false">Everything</button></div>
+<div class="built"><div class="group">LINEUP · EVERY UNIT AT THE SAME SCALE</div>
+<p class="lead">Same pixel size, same light, same palette and the same outline for both factions. Scroll sideways. Below: the ferry, ships and the mothership (shown at 1:10) on their own, smaller scale.</p>
+<div class="lineup"><img data-k="2" src="alien-designs/lineup_units.png" alt="All units side by side"></div>
+<div class="lineup"><img data-k="1" src="alien-designs/lineup_ships.png" alt="Ships and mothership side by side"></div></div>
+<div class="built"><div class="group">ALIEN FORCES</div><div id="g"></div></div>
+<div class="group">US FORCES</div><div id="us"></div>
+<div class="built"><div class="group">CITY VEHICLES</div><div id="civ"></div></div>
+<script>
+const units=[
+ ['trooper','Robot trooper','~2.5 m','Lean reverse-knee biped. Layered chest and shoulder plates, a sensor head with three lenses glowing underneath, a vented power pack, and a rifle built into the right arm with cooling rings and a glowing coil.'],
+ ['leader','Squad leader','~2.5 m','The trooper chassis with a tall command fin, antennas, back plates and a heavy cannon on the left arm. One per squad; kill it and the squad falls back.'],
+ ['recon_drone','Recon drone','~1.7 m','Flat arrowhead on four thrusters with a sensor turret underneath. Spots targets for the rest of the force.'],
+ ['attack_drone','Attack drone','~3 m','Larger wedge with two underslung gun pods and thruster nacelles. Hunts helicopters and exposed infantry.'],
+ ['walker','Walker','~6.5 m','The trooper scaled up into a tank: twin bolt cannons with cooling rings and muzzle brakes, a missile pod, a sensor head with four lenses and glowing belly vents.'],
+ ['carrier','Troop carrier','~10 m','Low hovering slab on four glowing pads with a small twin-barrel turret. Drops a squad from the rear ramp.'],
+ ['fighter','Fighter','~16 m','Blade-shaped wing with a central spine, canards, wing gun pods and twin engines glowing at the rear.'],
+ ['drop_pod','Drop pod','~5.5 m','Lands nose-first and opens four armored petals around a glowing core. Landing claws and rubble around the impact.'],
+ ['spire','Anti-air spire','~19 m','Dropped like a pod and anchored into the street with four claws. A twin-gun head with radar fins shoots down jets and helicopters. While a spire stands, air support near it is risky; destroy it to open the sky.'],
+ ['warship','Warship','~150 m','Long angular hull riding low in the water with stepped superstructure, a spire, three twin turrets, missile cells and a glowing waterline.'],
+ ['mothership','Mothership','~1.1 km (shown at 1:10)','A massive layered slab. Rows of red lights and three glowing drop bays underneath.'],
+ ['abrams_reference','M1A2 Abrams (reference)','9.8 m','Our existing tank model rendered the same way, to compare scale and style.']
+];
+const us=[
+ ['abrams_reference','M1A2 Abrams','9.8 m','Main battle tank. The only ground unit that trades evenly with a walker.'],
+ ['us_bradley','M2 Bradley','6.6 m','Infantry fighting vehicle. Carries a squad, autocannon and TOW missiles.'],
+ ['us_humvee','HMMWV','4.6 m','Fast light vehicle with a roof gun. Scouting and quick reinforcement.'],
+ ['us_blackhawk','UH-60M Black Hawk','19.8 m','Troop transport. Lands to load or unload a squad, door guns.'],
+ ['us_apache','AH-64D Apache','17.7 m','Attack helicopter. 30 mm chain gun, Hellfires and rockets.'],
+ ['us_ah6','AH-6 Little Bird (attack)','9.9 m','Small, fast attack helicopter with miniguns and rockets.'],
+ ['us_mh6','MH-6 Little Bird (transport)','9.9 m','Carries special forces on the side benches for quick insertions.'],
+ ['us_seahawk','SH-60 Seahawk','19.8 m','Navy helicopter flying from the destroyer.'],
+ ['us_fa18e','F/A-18E Super Hornet','18.3 m','Carrier strike fighter. Bombs on the cursor (X).'],
+ ['us_fa18c','F/A-18C Hornet','17.1 m','Older carrier fighter, parked on deck and flying escort.'],
+ ['us_f16','F-16','15 m','Air Force fighter. Cluster bombs on the cursor (V).'],
+ ['us_a10','A-10 Thunderbolt II','16.3 m','Gun run along a line (Z).'],
+ ['us_destroyer','Arleigh Burke destroyer','154 m','Naval gun fire support (C) from the harbor.'],
+ ['us_carrier','Nimitz-class carrier','333 m','The heart of the strike group. Launches the jets.'],
+ ['us_cruiser','Ticonderoga cruiser','173 m','Tomahawk strikes and air defense against alien fighters.'],
+ ['us_lha','America-class amphibious assault ship','257 m','Carries the Marines, their aircraft and landing craft.'],
+ ['us_mkvi','Mark VI patrol boat','26 m','Harbor defense gunboat with 25 mm guns fore and aft. Built in Blender.'],
+ ['us_rhib','Combatant Craft Assault','12 m','SEAL insertions along the waterfront. Built in Blender.'],
+ ['us_lcac','LCAC hovercraft','27 m','Lands Marine vehicles straight onto the beach or a pier. Built in Blender.'],
+ ['us_aav7','AAV7 amphibious vehicle','8.2 m','Swims ashore with a Marine squad (stands in for the ACV).'],
+ ['us_stryker','Stryker M1126','7 m','Fast 8-wheel Army troop carrier.'],
+ ['us_shorad','Stryker M-SHORAD','7 m','Anti-drone and anti-air: 30 mm cannon, Stinger and Hellfire launchers. The Stryker with a turret built in Blender.'],
+ ['us_m88','M88 recovery vehicle','8.5 m','Tows disabled tanks back for repair. Abrams hull with a casemate, boom and blade built in Blender.'],
+ ['us_himars','M142 HIMARS','7 m','Rocket artillery, strikes drop zones. Shown with the launcher raised.'],
+ ['us_patriot','Patriot launcher','16 m','Shoots down alien fighters and can hit the mothership drop bays.'],
+ ['us_m777','M777 howitzer','10 m','Towed Marine artillery, set up in firing position.'],
+ ['us_mtvr','MTVR 7-ton truck','8 m','Marine troop and supply truck.'],
+ ['us_hemtt','HEMTT','10 m','Army fuel and ammo resupply.'],
+ ['us_mrzr','Polaris MRZR','3.6 m','Fast buggy for Rangers. Built in Blender.'],
+ ['us_osprey','V-22 Osprey','17.5 m','Tiltrotor transport and carrier resupply.'],
+ ['us_ch53','CH-53 Stallion','27 m','Marine heavy lift (stands in for the CH-53K).'],
+ ['us_ch47','CH-47 Chinook','30 m','Army heavy lift, drops vehicles and big squads.'],
+ ['us_f35c','F-35C Lightning II','15.7 m','Carrier stealth strike against defended targets.'],
+ ['us_f15e','F-15E Strike Eagle','19.4 m','Heavy bombing runs.'],
+ ['us_f22','F-22 Raptor','18.9 m','Air superiority: clears alien fighters so support can fly.'],
+ ['us_e2d','E-2D Hawkeye','17.6 m','Flying radar: reveals the map and unlocks long-range strikes.'],
+ ['us_ac130','AC-130 gunship','29.8 m','Circles overhead; you aim its guns for a short time.']
+];
+const civ=[
+ ['civ_police','Police SUV (New York style)','5.1 m','White with a blue band, red and blue light bar, push bar. Early-mission allies, roadblocks, wrecks.'],
+ ['civ_police_la','Police SUV (Los Angeles style)','5.1 m','Black with white doors and roof. Same model as the New York car.'],
+ ['civ_fire_engine','Fire engine (pumper)','10.4 m','Red with a white cab roof, roll-up compartments, chrome pump panel, hose bed and side ladders.'],
+ ['civ_ladder_truck','Ladder truck','12.3 m','Rear-mount aerial ladder on a turntable, resting over the cab, with outriggers and tandem rear axles.'],
+ ['civ_ambulance','Ambulance','6.8 m','Box-body ambulance: white with a red stripe, warning lights on every corner. Evacuation convoys.'],
+ ['civ_city_bus','City bus','12.2 m','Low-floor transit bus with doors on the curb side. Evacuation and barricades.'],
+ ['civ_school_bus','School bus','11 m','Yellow with black rub rails, stop arm and roof warning lights.'],
+ ['civ_taxi','Taxi','4.9 m','Yellow sedan with a roof sign.'],
+ ['civ_sedan','Sedan','4.9 m','Traffic and wrecks. Recolored in the game for variety.'],
+ ['civ_suv','SUV','5.1 m','Traffic and wrecks.'],
+ ['civ_pickup','Pickup','5.9 m','Crew cab with an open bed.'],
+ ['civ_box_truck','Box truck','8.3 m','Cab-over delivery truck with a roll-up rear door.'],
+ ['civ_semi','Semi truck','21 m','Tractor with a sleeper cab and a 53 ft trailer. Road blocks and big wrecks.'],
+ ['civ_ferry','Commuter ferry','90 m','Double-ended orange ferry with three passenger decks and a pilot house at each end. Evacuation by water.']
+];
+const BUILT=new Set(['us_mkvi','us_rhib','us_lcac','us_mrzr','us_shorad','us_m88']);
+const V=Date.now(); // always load the latest renders
+document.querySelectorAll('.lineup img').forEach(im=>im.src+='?v='+V);
+function fill(g,list){for(const [id,name,size,text] of list){
+  const d=document.createElement('section');d.className='unit'+(BUILT.has(id)?' built':'');
+  d.innerHTML=`<img class="hi" alt=""><div class="side"><div><h2></h2><div class="size"></div></div><p></p><div class="sprites"></div><div class="cap">ANGLED PIXEL SPRITES · FOUR DIRECTIONS · TRUE RELATIVE SIZE</div></div>`;
+  d.querySelector('img.hi').src=`alien-designs/${id}_hi.png?v=${V}`; d.querySelector('img.hi').alt=name;
+  d.querySelector('h2').textContent=name; d.querySelector('.size').textContent=size; d.querySelector('p').textContent=text;
+  const sp=d.querySelector('.sprites');
+  const ship=['us_cruiser','us_lha','civ_ferry','warship','mothership','us_destroyer','us_carrier'].includes(id);
+  for(let f=0;f<4;f++){const im=document.createElement('img');im.dataset.k=ship?1:2;im.src=`alien-designs/${id}_px${f}.png?v=${V}`;im.alt=name+' sprite '+(f+1);sp.appendChild(im);}
+  g.appendChild(d);
+}}
+fill(document.getElementById('g'),units.slice(0,-1));
+fill(document.getElementById('us'),us);
+fill(document.getElementById('civ'),civ);
+const setView=a=>{document.body.classList.toggle('artist',a);vArtist.setAttribute('aria-pressed',a);vAll.setAttribute('aria-pressed',!a);};
+vArtist.onclick=()=>setView(true); vAll.onclick=()=>setView(false); setView(true);
+// show every sprite at a whole-number zoom of its real pixel size, so sizes compare honestly
+const zoom=im=>{im.style.width=im.naturalWidth*(+im.dataset.k)+'px'};
+document.querySelectorAll('img[data-k]').forEach(im=>im.complete?zoom(im):im.addEventListener('load',()=>zoom(im)));
+</script>
+</body></html>

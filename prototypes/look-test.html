@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mercury 2 Look Test</title>
+<style>
+:root{--bg:#0d1013;--fg:#d9dedb;--dim:#8a9591;--line:#2a3238;color-scheme:dark}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:13px/1.4 system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated;image-rendering:crisp-edges}
+#ui{position:fixed;left:12px;top:12px;background:rgba(13,16,19,.82);border:1px solid var(--line);padding:10px 12px;max-width:300px}
+#ui b{font:700 15px "Arial Narrow",sans-serif;letter-spacing:.1em}
+#ui label{display:flex;justify-content:space-between;gap:10px;margin-top:6px;color:var(--dim)}
+#ui p{margin:6px 0 0;color:var(--dim)}
+</style></head><body>
+<div id="ui"><b>MERCURY 2 · LOOK TEST</b>
+<p>Our own models in a street, rendered at low resolution and scaled up (whole-scene pixel look), with sun shadows. Drag to rotate, wheel to zoom.</p>
+<label>Pixel size <input id="px" type="range" min="1" max="4" step="0.5" value="1.5"><span id="pxv">1.5</span></label>
+<label>Time of day <select id="tod"><option value="day">Day</option><option value="dusk">Dusk</option><option value="night">Night</option></select></label>
+</div>
+<script src="../game/lib/three.min.js"></script>
+<script src="../game/lib/GLTFLoader.js"></script>
+<script>
+const W = () => innerWidth, H = () => innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+let PX = 1.5;
+function resize() { renderer.setPixelRatio(1 / PX); renderer.setSize(W(), H()); cam.aspect = W() / H(); cam.updateProjectionMatrix(); }
+
+const scene = new THREE.Scene();
+const col = h => new THREE.Color(h).convertSRGBToLinear();
+const cam = new THREE.PerspectiveCamera(30, 1, 1, 2000);
+let yaw = -0.65, pitch = 0.9, dist = 68; const target = new THREE.Vector3(-5, 0, 2);
+function placeCam() { cam.position.set(target.x + dist * Math.cos(pitch) * Math.cos(yaw), dist * Math.sin(pitch), target.z + dist * Math.cos(pitch) * Math.sin(yaw)); cam.lookAt(target); }
+
+// lights: warm sun with long soft shadows, cool sky fill
+const hemi = new THREE.HemisphereLight(col('#cfe0ff'), col('#6b6046'), 0.55); scene.add(hemi);
+const sun = new THREE.DirectionalLight(col('#fff1d8'), 2.2);
+sun.position.set(-60, 70, -35); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.far = 300;
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.08;  // no shadow acne stripes on flat hull plates sun.shadow.radius = 2;
+scene.add(sun); scene.add(sun.target);
+
+// ---------- ground: painted canvas textures (asphalt, lane lines, sidewalks, dry grass, lots)
+function canvasTex(w, h, draw, rx = 1, ry = 1) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+  t.anisotropy = 4; return t;
+}
+function noise(g, w, h, base, spread, n, size) {
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < n; i++) { const v = (Math.random() - 0.5) * spread; g.fillStyle = `rgba(${v > 0 ? '255,255,255' : '0,0,0'},${Math.abs(v)})`; const s = size * (0.5 + Math.random()); g.fillRect(Math.random() * w, Math.random() * h, s, s); }
+}
+const grassTex = canvasTex(512, 512, (g, w, h) => {
+  noise(g, w, h, '#7a774a', 0.10, 9000, 3);
+  for (let i = 0; i < 1400; i++) { g.fillStyle = Math.random() < .55 ? 'rgba(60,72,36,.22)' : 'rgba(150,132,86,.22)'; const r = 2 + Math.random() * 6; g.fillRect(Math.random() * w, Math.random() * h, r, r * (0.6 + Math.random())); }
+}, 10, 10);
+const asphaltTex = canvasTex(256, 256, (g, w, h) => noise(g, w, h, '#55585b', 0.08, 3000, 3), 10, 1);
+const sidewalkTex = canvasTex(128, 128, (g, w, h) => { noise(g, w, h, '#a19d93', 0.06, 600, 3); g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 2; for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } }, 40, 1);
+const lotTex = canvasTex(256, 256, (g, w, h) => noise(g, w, h, '#a89a7a', 0.1, 1800, 6), 4, 4);
+
+function plane(w, d, mat, x, z, y = 0) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m; }
+const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.95, metalness: 0 }, o));
+plane(600, 600, std({ map: grassTex }), 0, 0, -0.02);
+// a main avenue along X, a side street along Z
+const ROAD_W = 16;
+plane(400, ROAD_W, std({ map: asphaltTex }), 0, 0, 0.0);
+plane(ROAD_W, 300, std({ map: asphaltTex }), 30, 0, 0.005);
+for (const s of [-1, 1]) {
+  plane(400, 3.2, std({ map: sidewalkTex }), 0, s * (ROAD_W / 2 + 1.6), 0.02);
+  plane(3.2, 300, std({ map: sidewalkTex }), 30 + s * (ROAD_W / 2 + 1.6), 0, 0.025);
+}
+// lane markings
+const lineMat = std({ color: col('#e8c33a'), roughness: 0.8 }), whiteMat = std({ color: col('#e9e7df'), roughness: 0.8 });
+for (const s of [-0.18, 0.18]) plane(400, 0.18, lineMat, 0, s, 0.03);
+for (let x = -200; x < 200; x += 7) { if (Math.abs(x - 30) < 12) continue; for (const s of [-1, 1]) plane(3, 0.15, whiteMat, x, s * 4, 0.03); }
+plane(12, 0.4, whiteMat, 30, ROAD_W / 2 + 0.6, 0.035);
+// dirt lots behind the sidewalks
+plane(46, 26, std({ map: lotTex }), -20, 24, 0.01); plane(40, 22, std({ map: lotTex }), 70, -26, 0.01);
+
+// ---------- buildings: simple houses with pitched roofs and low commercial blocks
+const wallTexCache = {}, roofTexCache = {};
+function wallTex(c) {
+  if (!wallTexCache[c]) wallTexCache[c] = canvasTex(128, 64, (g, w, h) => {
+    g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.07)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);  // siding
+    for (const x of [14, 50, 86]) { g.fillStyle = '#e8e4d8'; g.fillRect(x - 2, 16, 24, 22); g.fillStyle = '#2c3640'; g.fillRect(x, 18, 20, 18); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x, 18, 20, 4); }
+    g.fillStyle = '#5a4634'; g.fillRect(112, 28, 12, 36);  // door
+  });
+  return wallTexCache[c];
+}
+function roofTex(c) {
+  if (!roofTexCache[c]) roofTexCache[c] = canvasTex(64, 64, (g, w, h) => { noise(g, w, h, c, 0.08, 300, 2); g.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < h; y += 6) g.fillRect(0, y, w, 1); });
+  return roofTexCache[c];
+}
+const trimMat = std({ color: col('#e9e5da') }), fenceMat = std({ color: col('#8a7a62') }), drivewayMat = std({ color: col('#8f8d88') });
+function house(x, z, w, d, h, wall, roof, rot = 0) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), std({ map: wallTex(wall), roughness: 0.9 })); body.position.y = h / 2;
+  const shape = new THREE.Shape(); shape.moveTo(-d / 2 - 0.5, 0); shape.lineTo(d / 2 + 0.5, 0); shape.lineTo(0, h * 0.5); shape.lineTo(-d / 2 - 0.5, 0);
+  const rg = new THREE.ExtrudeGeometry(shape, { depth: w + 0.8, bevelEnabled: false }); rg.translate(0, 0, -(w + 0.8) / 2);
+  const r = new THREE.Mesh(rg, std({ map: roofTex(roof), roughness: 0.9 })); r.rotation.y = Math.PI / 2; r.position.y = h;
+  const chim = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.8), std({ color: col('#8a4c38') })); chim.position.set(w * 0.25, h + h * 0.4, d * 0.15);
+  for (const m of [body, r, chim]) { m.castShadow = m.receiveShadow = true; g.add(m); }
+  // fenced back yard and a driveway to the street side
+  const yd = 7, fz = -d / 2 - yd;
+  for (const [fx, fzz, fw, fd] of [[0, fz, w + 2, 0.12], [-(w / 2 + 1), -d / 2 - yd / 2, 0.12, yd], [w / 2 + 1, -d / 2 - yd / 2, 0.12, yd]]) {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(fw, 1.3, fd), fenceMat); f.position.set(fx, 0.65, fzz); f.castShadow = true; g.add(f);
+  }
+  const dw = new THREE.Mesh(new THREE.PlaneGeometry(3, 6), drivewayMat); dw.rotation.x = -Math.PI / 2; dw.position.set(w / 2 + 2.2, 0.015, d / 2 - 1); dw.receiveShadow = true; g.add(dw);
+  g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g);
+}
+function block(x, z, w, d, h, wall, top) {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), std({ color: col(wall), roughness: 0.9 })); b.position.set(x, h / 2, z); b.castShadow = b.receiveShadow = true; scene.add(b);
+  const t = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.4, d + 0.4), std({ color: col(top), roughness: 0.95 })); t.position.set(x, h + 0.2, z); t.castShadow = true; scene.add(t);
+  for (let i = 0; i < 3; i++) { const u = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1, 1.6), std({ color: col('#9a9c98') })); u.position.set(x - w / 3 + i * w / 3, h + 0.9, z + (i % 2 ? 2 : -2)); u.castShadow = true; scene.add(u); }
+}
+const roofs = ['#a65a40', '#7c6650', '#64615c', '#9a5a3e', '#585a5e'], walls = ['#d8cfb9', '#c9c2b0', '#b8b4a6', '#d6c7a6', '#bfb6a0'];
+let k = 0;
+for (let x = -110; x < -10; x += 16) { house(x, -26, 10, 9, 5, walls[k % 5], roofs[k % 5], 0); k++; house(x + 5, -52, 9, 8, 4.6, walls[(k + 2) % 5], roofs[(k + 1) % 5], 0); k++; }
+for (let x = 45; x < 150; x += 16) { house(x, -28, 10, 9, 5, walls[(k + 1) % 5], roofs[(k + 3) % 5], 0); k++; }
+for (let x = 50; x < 150; x += 16) { house(x, 28, 10, 9, 5, walls[k % 5], roofs[k % 5], Math.PI); k++; house(x + 6, 54, 9, 8, 4.6, walls[(k + 3) % 5], roofs[(k + 2) % 5], Math.PI); k++; }
+block(-70, 30, 30, 16, 9, '#c4b8a2', '#8d8a83'); block(80, -48, 26, 18, 12, '#b7ad9b', '#7f7d78');
+// palms (trunk + drooping fronds) and broadleaf trees (clusters of dark lumps), plus street furniture
+const leafDark = std({ color: col('#3f5a2a'), roughness: 0.95, flatShading: true }), leafMid = std({ color: col('#4f6b31'), roughness: 0.95, flatShading: true });
+const bark = std({ color: col('#7b6a50') }), pole = std({ color: col('#6e6558') }), metal = std({ color: col('#55595c'), roughness: 0.6 });
+function shadowy(m) { m.castShadow = m.receiveShadow = true; scene.add(m); return m; }
+function palm(x, z, h = 9) {
+  const t = shadowy(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, h, 6), bark)); t.position.set(x, h / 2, z); t.rotation.z = (Math.random() - 0.5) * 0.12;
+  for (let i = 0; i < 11; i++) {  // fronds: long tapered leaves arching out and down
+    const a = i / 11 * Math.PI * 2 + Math.random() * 0.25, len = 3.4 + Math.random() * 0.9;
+    const fg = new THREE.Shape(); fg.moveTo(0, 0); fg.quadraticCurveTo(len * 0.45, 0.55, len, 0); fg.quadraticCurveTo(len * 0.45, -0.55, 0, 0);
+    const f = shadowy(new THREE.Mesh(new THREE.ShapeGeometry(fg, 6), i % 2 ? leafDark : leafMid));
+    f.material.side = THREE.DoubleSide;
+    f.rotation.order = 'YZX'; f.rotation.set(-Math.PI / 2, -a, -0.35 - Math.random() * 0.35);
+    f.position.set(x, h - 0.2, z);
+  }
+  const crown = shadowy(new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), leafDark)); crown.position.set(x, h - 0.1, z);
+}
+function oak(x, z, r = 3) {
+  const t = shadowy(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 2.6, 6), bark)); t.position.set(x, 1.3, z);
+  for (let i = 0; i < 6; i++) {
+    const s = shadowy(new THREE.Mesh(new THREE.IcosahedronGeometry(r * (0.55 + Math.random() * 0.3), 0), i % 2 ? leafDark : leafMid));
+    s.position.set(x + (Math.random() - 0.5) * r * 1.2, 3.4 + Math.random() * r * 0.8, z + (Math.random() - 0.5) * r * 1.2);
+  }
+}
+function lamp(x, z, side) {
+  const p = shadowy(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 7, 6), metal)); p.position.set(x, 3.5, z);
+  const arm = shadowy(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.8), metal)); arm.position.set(x, 6.95, z - side * 0.9);
+  const head = shadowy(new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.15, 0.6), metal)); head.position.set(x, 6.85, z - side * 1.7);
+}
+const poles = [];
+function powerPole(x, z) {
+  const p = shadowy(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 10, 6), pole)); p.position.set(x, 5, z);
+  const c = shadowy(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 2.4), pole)); c.position.set(x, 9.3, z); poles.push([x, z]);
+}
+for (let x = -130; x < 170; x += 24) { palm(x, -12.4, 8 + Math.random() * 3); oak(x + 12, 13.2, 2.6 + Math.random()); lamp(x + 6, 10.4, 1); }
+for (let x = -130; x < 170; x += 30) powerPole(x, -15.2);
+for (let i = 0; i + 1 < poles.length; i++) for (const dz of [-1, 0, 1]) {  // sagging wires between poles
+  const [x0, z0] = poles[i], [x1, z1] = poles[i + 1], pts = [];
+  for (let k = 0; k <= 12; k++) { const t = k / 12; pts.push(new THREE.Vector3(x0 + (x1 - x0) * t, 9.25 - Math.sin(t * Math.PI) * 0.8, z0 + dz * 1.0)); }
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: col('#2a2a2a') })));
+}
+for (let i = 0; i < 70; i++) oak(-150 + Math.random() * 300, (Math.random() < .5 ? -1 : 1) * (55 + Math.random() * 60), 2 + Math.random() * 1.5);
+
+// ---------- our models
+const loader = new THREE.GLTFLoader();
+function load(name, x, z, rotY = 0, y = 0) {
+  loader.load(`../game/assets/${name}.glb?v=${Date.now()}`, gl => {  // always the latest model
+    const m = gl.scene; m.position.set(x, y, z); m.rotation.y = rotY;
+    m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material && o.material.metalness > 0.5) o.material.metalness = 0.4; } });
+    scene.add(m);
+  });
+}
+// a convoy on the avenue, heading +X
+load('m1a2', 4, 3.8); load('stryker', -10, 3.8); load('stryker', -21, 3.8); load('m2_bradley', -31, 3.8); load('hmmwv', -40, 3.8);
+load('hemtt', -52, -4, Math.PI); load('mtvr', -65, -4, Math.PI);
+// helicopters landing troops on the side street, hovering low with big ground shadows
+load('ch47', 30, -32, Math.PI / 2, 9); load('uh60m', 18, 34, -Math.PI / 2, 6); load('ah64d', 60, 6, Math.PI * 0.9, 14);
+load('aav7', -16, 26, 0.6); load('himars', -30, 24, 0.2);
+// parked and abandoned city traffic
+const cars = ['civ_sedan', 'civ_taxi', 'civ_suv', 'civ_pickup', 'civ_sedan', 'civ_police', 'civ_box_truck', 'civ_taxi'];
+let ci = 0;
+for (let x = -120; x < 170; x += 9 + Math.random() * 12) { if (Math.abs(x - 30) < 14 || (x > -75 && x < 10)) continue; load(cars[ci++ % cars.length], x, -6.6, Math.PI + (Math.random() - 0.5) * 0.08); }
+load('civ_sedan', 40, 14, 2.2); load('civ_taxi', 24, -20, 0.4); load('civ_city_bus', 90, 6.5, 0.05); load('civ_ambulance', -85, 5, 0.3);
+
+// ---------- controls
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', e => drag = { x: e.clientX, y: e.clientY, yaw, pitch });
+addEventListener('pointerup', () => drag = null);
+addEventListener('pointermove', e => { if (!drag) return; yaw = drag.yaw + (e.clientX - drag.x) * 0.005; pitch = Math.min(1.45, Math.max(0.35, drag.pitch + (e.clientY - drag.y) * 0.004)); });
+addEventListener('wheel', e => { dist = Math.min(260, Math.max(25, dist * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: true });
+document.getElementById("px").oninput = e => { PX = +e.target.value; document.getElementById("pxv").textContent = PX; resize(); };
+const TOD = {
+  day:   { sun: '#fff0d4', si: 1.1, sky: '#c8d8f0', gnd: '#5e5640', hi: 0.32, bg: '#9fb0b8', pos: [-60, 70, -35], exp: 1.05 },
+  dusk:  { sun: '#ffb36b', si: 1.6, sky: '#8a7fa8', gnd: '#4a3a30', hi: 0.45, bg: '#6e5d6a', pos: [-90, 28, -20], exp: 1.0 },
+  night: { sun: '#8ea6ff', si: 0.35, sky: '#2b3466', gnd: '#141626', hi: 0.35, bg: '#151a2c', pos: [-40, 60, 30], exp: 1.3 },
+};
+function setTod(t) { const o = TOD[t]; sun.color = col(o.sun); sun.intensity = o.si; hemi.color = col(o.sky); hemi.groundColor = col(o.gnd); hemi.intensity = o.hi; scene.background = col(o.bg); sun.position.set(...o.pos); renderer.toneMappingExposure = o.exp; }
+document.getElementById('tod').onchange = e => setTod(e.target.value);
+setTod('day');
+addEventListener('resize', resize); resize();
+(function loop() { placeCam(); renderer.render(scene, cam); requestAnimationFrame(loop); })();
+</script>
+</body></html>

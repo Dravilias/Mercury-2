@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mercury 2 Enemy Picks</title>
+<style>
+:root{--bg:#0a1013;--panel:#10181c;--line:#22333a;--fg:#cfdcd6;--dim:#7b908b;--red:#c8463c;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif;padding:16px}
+h1{font:700 26px "Arial Narrow",sans-serif;letter-spacing:.12em;margin:0 0 4px}
+p.lead{color:var(--dim);margin:0 0 16px;max-width:90ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--red);display:flex;flex-direction:column}
+.card iframe{width:100%;aspect-ratio:4/3;border:0;background:#000}
+.meta{padding:8px 10px 10px;display:flex;flex-direction:column;gap:4px}
+.role{font:600 12px system-ui;letter-spacing:.12em;text-transform:uppercase;color:var(--red)}
+.meta b{font-size:16px}
+.meta span{color:var(--dim);font-size:12px;font-family:Consolas,monospace}
+.meta em{font-style:normal;font-size:13px;line-height:1.5}
+</style></head><body>
+<h1>MERCURY 2 · MY PICKS FOR THE ENEMY FORCE</h1>
+<p class="lead">One coherent alien army. Several of these already share a red and black color scheme (the troopers, the fighter, the troop carrier), so I'd make that the faction's look and recolor the rest to match. Click a viewer to load it, drag to rotate.</p>
+<div class="grid" id="g"></div>
+<script>
+const picks=[
+ ['Rifleman','fb1ccfc18e3a446683bdd029c36bb000','Alien Red Trooper','45k tris · animated','The backbone of the army. Armored, armed, humanoid, so it moves and takes cover like a soldier rather than a creature.'],
+ ['Squad leader','6a72ebc33013471b932af0de1df7e623','Alien Orange Trooper','45k tris · animated','Same model in another color. One per squad. Kill it and the squad loses cohesion and falls back.'],
+ ['Walker (armor)','f17fef43568a421e95d445349cbbeb5e','Bipedal Combat Robot','38k tris','Two-legged war machine that leads infantry assaults down the avenues. Needs tanks, Hellfires or air strikes.'],
+ ['Hover tank','ae42b017d4084503824746c770220a6d','Stormbringer-H4 Hover Tank','25k tris','Fast armor that flanks along the waterfront and wide streets.'],
+ ['Troop carrier','58054ae4535042639bbb489e1b952909','Sci-Fi Infantry Combat Vehicle','78k tris','Red and black like the troopers. Drives up and drops off a squad. Killing it before it unloads matters.'],
+ ['Recon drone','294e79652f494130ad2ab00a13fdbafd','Buster Drone','17k tris · animated','Spots your units for their artillery and gunships. Shooting drones down keeps you hidden.'],
+ ['Attack drone','dd21953e81a24bd385d16eaf0c6a8ae7','Sci-Fi Drone 1.1','9k tris · 5 animations','Armored orb that hunts helicopters and exposed infantry.'],
+ ['Heavy assault mech','baaaf0cae86a4483b18b2dfb003e3be3','Heavy Trooper','77k tris · 5 animations','Turned out to be a hovering heavy mech rather than a soldier. Good as an elite unit that guards drop sites.'],
+ ['Fighter','e766136d4871441289d37d44a4bbcd3b','Space Fighter','18k tris','Red and black again. Dogfights your Hornets and F-16s over Manhattan.'],
+ ['Gunship','86d336e0fa6f40329de8cda4a71d8a17','Heavy VTOL Gunship','47k tris','Hovers over the streets supporting their infantry. Your Apache and Stingers counter it.'],
+ ['Warship','a87e002d68bb4554aa7a64b4a81a3066','Alien Battleship Concept A','58k tris','Surfaces in the harbor for the naval battle against the destroyer and the carrier.'],
+ ['Command ship','9b5d14c4d34d4559abdfc9a392268b8e','UFO','139k tris','A saucer scaled up to several kilometres, hanging over the city. Simplified for the game.'],
+ ['Drop pod','75ae8e4a4eb443519724e12b8ea90ff2','Alien Pod','22k tris','Lands in the streets and opens to release a squad. Becomes a fallback point.'],
+ ['Command relay','79ec1e91e19b49f399fdbc0714d57621','Alien Communication Tower','26k tris','Built in the city to coordinate their units. Destroying it disrupts nearby squads.']
+];
+const g=document.getElementById('g');
+for(const [role,id,name,info,why] of picks){
+  const c=document.createElement('div');c.className='card';
+  c.innerHTML=`<iframe loading="lazy" allow="autoplay; fullscreen; xr-spatial-tracking" src="https://sketchfab.com/models/${id}/embed?autostart=0&ui_theme=dark&ui_infos=0&ui_watermark=0"></iframe>
+    <div class="meta"><span class="role"></span><b></b><span></span><em></em></div>`;
+  c.querySelector('.role').textContent=role;c.querySelector('b').textContent=name;c.querySelectorAll('span')[1].textContent=info+' · CC BY';c.querySelector('em').textContent=why;
+  g.appendChild(c);
+}
+</script>
+</body></html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mercury 2 Harbor Demo</title>
+<link rel="stylesheet" href="css/hud.css">
+<style>
+/* the whole 3D scene is rendered at low resolution and scaled up: keep the pixels crisp */
+#c{image-rendering:pixelated;image-rendering:crisp-edges}
+#bars::before,#bars::after{content:"";position:fixed;left:0;right:0;height:11vh;background:#000;transition:transform .8s ease;z-index:5}
+#bars::before{top:0}#bars::after{bottom:0}
+#bars.off::before{transform:translateY(-100%)}#bars.off::after{transform:translateY(100%)}
+#caption{position:fixed;left:50%;bottom:13vh;transform:translateX(-50%);z-index:6;text-align:center;font-family:var(--display);letter-spacing:.14em;transition:opacity .8s}
+#caption b{display:block;font-size:30px}#caption span{color:var(--dim);font-family:var(--mono);font-size:12px;letter-spacing:.08em}
+#caption.off{opacity:0;pointer-events:none}
+.okc{color:var(--ok)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="loading">
+  <div class="title">MERCURY 2</div>
+  <div class="sub">OPERATION GRAY HARBOR · PLAYABLE DEMO</div>
+  <div class="bar"><i id="loadbar"></i></div>
+  <div class="sub" id="loadmsg">Loading</div>
+</div>
+
+<div id="hud" hidden>
+  <div class="panel tl">
+    <div class="title small">MERCURY 2</div>
+    <div class="sub">HOLD THE HARBOR · GET THE CIVILIANS OUT</div>
+    <div class="row"><span>Evacuated</span><span id="evac">0</span></div>
+    <div class="bar"><i id="evacbar"></i></div>
+    <div class="row"><span>Perimeter</span><span id="wall">100%</span></div>
+    <div class="bar"><i id="wallbar" class="warn"></i></div>
+    <div class="row"><span>AA spire</span><span id="spire" class="redc">ACTIVE</span></div>
+    <div class="row"><span>Alien machines</span><span id="horde">0</span></div>
+    <div class="row"><span>Destroyed</span><span id="kills">0</span></div>
+    <div class="sub" id="fps"></div>
+  </div>
+  <div class="tr" id="units"></div>
+  <div class="panel bl" id="keys"></div>
+  <div class="br">
+    <div class="panel" id="support"></div>
+    <div class="panel" id="active"></div>
+  </div>
+  <canvas id="minimap" width="220" height="220"></canvas>
+  <div id="mode"></div>
+  <div id="toast"></div>
+</div>
+<div id="bars" class="off"></div>
+<div id="caption" class="off"><b>GRAY HARBOR</b><span>Carrier Strike Group Mercury 2 · 0612 local</span></div>
+
+<div id="overlay" hidden>
+  <h1 id="ovtitle"></h1>
+  <p id="ovtext"></p>
+  <button id="ovbtn">Play again</button>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script src="js/demo.js"></script>
+</body>
+</html>

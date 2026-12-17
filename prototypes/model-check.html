@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model Check</title>
+<style>
+:root{--bg:#0d1013;--fg:#d9dedb;--line:#2a3238;color-scheme:dark}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:13px/1.4 system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh}
+#name{position:fixed;left:10px;top:8px;font:700 14px "Arial Narrow",sans-serif;letter-spacing:.1em;background:rgba(13,16,19,.8);padding:4px 8px;border:1px solid var(--line)}
+</style></head><body>
+<div id="name"></div>
+<script src="../game/lib/three.min.js"></script>
+<script src="../game/lib/GLTFLoader.js"></script>
+<script>
+// One model at a time, same light as the look test, for checking each vehicle: ?m=<asset name>&y=<height>
+const q = new URLSearchParams(location.search), NAME = q.get('m') || 'm1a2', LIFT = +(q.get('y') || 0);
+document.getElementById('name').textContent = NAME;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const col = h => new THREE.Color(h).convertSRGBToLinear();
+const scene = new THREE.Scene(); scene.background = col('#9fb0b8');
+const cam = new THREE.PerspectiveCamera(30, 1, 0.5, 5000);
+scene.add(new THREE.HemisphereLight(col('#c8d8f0'), col('#5e5640'), 0.32));
+const sun = new THREE.DirectionalLight(col('#fff0d4'), 1.1); sun.position.set(-60, 70, -35); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.08; scene.add(sun); scene.add(sun.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: col('#7d7f80'), roughness: 0.95 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+let size = 10, center = new THREE.Vector3();
+window.view = { yaw: -0.8, pitch: 0.55, zoom: 1 };
+new THREE.GLTFLoader().load(`../game/assets/${NAME}.glb?v=${Date.now()}`, gl => {
+  const m = gl.scene; m.position.y = LIFT;
+  m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+  scene.add(m);
+  const box = new THREE.Box3().setFromObject(m); size = box.getSize(new THREE.Vector3()).length(); box.getCenter(center);
+  const s = Math.max(20, size); const sc = sun.shadow.camera; sc.left = sc.bottom = -s; sc.right = sc.top = s; sc.far = s * 6; sc.updateProjectionMatrix();
+  sun.position.copy(center).add(new THREE.Vector3(-0.6, 0.7, -0.35).multiplyScalar(s * 2)); sun.target.position.copy(center);
+  window.loaded = true;
+});
+function resize() { renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+(function loop() {
+  const d = size * 1.25 / view.zoom, v = view;
+  cam.position.set(center.x + d * Math.cos(v.pitch) * Math.cos(v.yaw), center.y + d * Math.sin(v.pitch), center.z + d * Math.cos(v.pitch) * Math.sin(v.yaw));
+  cam.lookAt(center); renderer.render(scene, cam); requestAnimationFrame(loop);
+})();
+</script>
+</body></html>

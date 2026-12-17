@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mercury 2</title>
+<link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/mercury.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" hidden>
+  <div class="panel tl" id="objective"></div>
+  <div class="tr" id="units"></div>
+  <div class="panel bl" id="keys"></div>
+  <div class="br">
+    <div class="panel" id="support"></div>
+    <div class="panel" id="active"></div>
+  </div>
+  <canvas id="minimap" width="220" height="220"></canvas>
+  <div id="mode"></div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="bars" class="off"></div>
+<div id="caption" class="off"><b id="cap-title"></b><span id="cap-sub"></span></div>
+<div id="screen" class="screen" hidden></div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

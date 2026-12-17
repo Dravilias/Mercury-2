@@ -1,0 +1,234 @@
+## Maps built from OpenStreetMap data (godot/maps/<name>.json, made by tools/osm_to_map.py + tools/osm_prepare.py).
+## The whole data set is drawn — every building at its real height, the streets, the parks, the coastline — so the
+## city around the fight is the real one. A map definition picks the playable region inside it (the navigation
+## grid covers only that), where the fleet lies, and the mission's points.
+## Coordinates: meters around the data's origin, +X east, +Z south.
+class_name OsmMap
+extends RefCounted
+
+static var _data := {}
+static var _mats := {}
+
+static func data(path: String) -> Dictionary:
+	if not _data.has(path):
+		var f := FileAccess.open(path, FileAccess.READ)
+		assert(f != null, "missing map data " + path)
+		_data[path] = JSON.parse_string(f.get_as_text())
+	return _data[path]
+
+static func poly(a: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in a: out.append(Vector2(p[0], p[1]))
+	return out
+
+## calls f(k) for every grid cell whose center lies inside the polygon (scanline fill)
+static func fill(grid: NavGrid, p: PackedVector2Array, f: Callable) -> void:
+	var zmin := INF; var zmax := -INF
+	for v in p: zmin = minf(zmin, v.y); zmax = maxf(zmax, v.y)
+	var j0 := maxi(0, int(floor((zmin - grid.z0) / grid.cs))); var j1 := mini(grid.h - 1, int(ceil((zmax - grid.z0) / grid.cs)))
+	for j in range(j0, j1 + 1):
+		var cz := grid.z0 + (j + 0.5) * grid.cs
+		var xs: Array[float] = []
+		for i in p.size():
+			var a := p[i]; var b := p[(i + 1) % p.size()]
+			if (a.y <= cz) != (b.y <= cz):
+				xs.append(a.x + (cz - a.y) / (b.y - a.y) * (b.x - a.x))
+		xs.sort()
+		for m in range(0, xs.size() - 1, 2):
+			var i0 := maxi(0, int(ceil((xs[m] - grid.x0) / grid.cs - 0.5))); var i1 := mini(grid.w - 1, int(floor((xs[m + 1] - grid.x0) / grid.cs - 0.5)))
+			for i in range(i0, i1 + 1): f.call(j * grid.w + i)
+
+## a triangle with the given outward normal (the winding is fixed to face it)
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, nrm: Vector3, col: Color) -> void:
+	if (b - a).cross(c - a).dot(nrm) > 0.0:   # Godot's front faces wind clockwise as seen from the front
+		var t := b; b = c; c = t
+	for v in [a, b, c]:
+		st.set_normal(nrm); st.set_color(col); st.add_vertex(v)
+
+## a flat polygon at height y (ground, roofs, parks); false if it could not be triangulated
+static func _flat(st: SurfaceTool, p: PackedVector2Array, y: float, col: Color) -> bool:
+	var idx := Geometry2D.triangulate_polygon(p)
+	if idx.is_empty(): return false
+	for t in range(0, idx.size(), 3):
+		var a := p[idx[t]]; var b := p[idx[t + 1]]; var c := p[idx[t + 2]]
+		_tri(st, Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), Vector3.UP, col)
+	return true
+
+static func _window_tex(base: Color, glass: Color, wx: int, wy: int, ww: int, wh: int) -> ImageTexture:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8); img.fill(base)
+	img.fill_rect(Rect2i(wx, wy, ww, wh), glass)
+	return ImageTexture.create_from_image(img)
+
+static func _facade_mat(kind: String) -> StandardMaterial3D:
+	if not _mats.has(kind):
+		var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.9
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		m.uv1_triplanar = true; m.uv1_world_triplanar = true
+		match kind:
+			"low":   # brick and stone: separate windows, one per 3.6 m floor
+				m.albedo_texture = _window_tex(Color(0.95, 0.95, 0.95), Color(0.28, 0.31, 0.36), 9, 8, 14, 15); m.uv1_scale = Vector3.ONE / 3.6
+			"tower": # curtain walls: long bands of glass
+				m.albedo_texture = _window_tex(Color(0.92, 0.93, 0.95), Color(0.36, 0.42, 0.5), 2, 7, 28, 19); m.uv1_scale = Vector3.ONE / 3.6
+				m.roughness = 0.5; m.metallic = 0.15
+			"roof":
+				m.uv1_triplanar = false
+		_mats[kind] = m
+	return _mats[kind]
+
+const LOW_COLS := ["#b59a7a", "#a2684e", "#c8b89a", "#8e7a66", "#b8a58e", "#9c5a44", "#cfc5b2", "#a89c8a"]
+const TOWER_COLS := ["#c9ccd0", "#a9b2bb", "#d6d2c8", "#8f9aa3", "#b8b0a2", "#c2c7cc"]
+const ROOF_COLS := ["#5a5652", "#6a645c", "#4e4c4a", "#76706a"]
+
+static func build(def: Dictionary, root: Node3D) -> Maps.Built:
+	var D := data(def.osm)
+	var r: Array = def.region
+	var grid := NavGrid.new(r[0], r[1], r[2], r[3], 2.0)
+	var B := SceneryBuilder.new(root, grid, def.seed)
+	var rng := RandomNumberGenerator.new(); rng.seed = def.seed
+	var rect := Rect2(r[0], r[1], r[2] - r[0], r[3] - r[1])
+
+	# water everywhere, then the land
+	var sea := StandardMaterial3D.new(); sea.albedo_color = Color("#3d6672"); sea.roughness = 0.35; sea.metallic = 0.05
+	B.ground(14000, 14000, sea, 0, 0, -0.6)
+	var ground := SurfaceTool.new(); ground.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for L in D.land:
+		var p := poly(L)
+		_flat(ground, p, 0.0, Color.WHITE)
+		fill(grid, p, func(k): grid.land[k] = 1)
+	_add(root, ground, Paint.ground("concrete", 16.0), false)
+	# a seawall face along the coast, so the land doesn't float
+	var wall := SurfaceTool.new(); wall.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for L in D.land:
+		var p := poly(L)
+		for i in p.size():
+			var a := p[i]; var b := p[(i + 1) % p.size()]
+			var e := (b - a); if e.length() < 0.01: continue
+			var out := Vector3(e.y, 0, -e.x).normalized()
+			var A := Vector3(a.x, 0.05, a.y); var Bv := Vector3(b.x, 0.05, b.y)
+			_tri(wall, A, Bv, Bv + Vector3(0, -1.5, 0), out, Color.WHITE); _tri(wall, A, Bv + Vector3(0, -1.5, 0), A + Vector3(0, -1.5, 0), out, Color.WHITE)
+	_add(root, wall, Paint.flat("#7d7a72"), false)
+
+	# parks, with trees (dense inside the playable region, sparse outside)
+	var grass := SurfaceTool.new(); grass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for pk in D.parks:
+		var p := poly(pk.p)
+		if not _flat(grass, p, 0.015, Color.WHITE): continue
+		var bb := Rect2(p[0], Vector2.ZERO)
+		for v in p: bb = bb.expand(v)
+		var inside := rect.intersects(bb)
+		var trees := int(bb.get_area() / (180.0 if inside else 900.0))
+		for t in mini(trees, 120):
+			var q := Vector2(rng.randf_range(bb.position.x, bb.end.x), rng.randf_range(bb.position.y, bb.end.y))
+			if Geometry2D.is_point_in_polygon(q, p): B.oak(q.x, q.y, rng.randf_range(2.4, 3.6))
+	_add(root, grass, Paint.ground("grass", 10.0), false)
+
+	# streets: ribbons along the center lines, footpaths paler; yellow center lines on the big ones
+	var asphalt := SurfaceTool.new(); asphalt.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var paths := SurfaceTool.new(); paths.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lines := SurfaceTool.new(); lines.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var LEVEL := {"motorway": 0.05, "trunk": 0.05, "primary": 0.045, "secondary": 0.04, "tertiary": 0.035, "residential": 0.03, "unclassified": 0.03, "service": 0.025, "pedestrian": 0.02, "footway": 0.022}
+	var car_spots: Array = []
+	for rd in D.roads:
+		var p := poly(rd.p)
+		var k: String = rd.k
+		var w: float = rd.w
+		var foot := k in ["footway", "pedestrian"]
+		var y: float = LEVEL.get(k, 0.03)
+		var st := paths if foot else asphalt
+		for i in p.size() - 1:
+			var a := p[i]; var b := p[i + 1]
+			var e := b - a; var L := e.length()
+			if L < 0.05: continue
+			var d := e / L; var s := Vector2(-d.y, d.x) * w / 2.0
+			var ext := d * w * 0.35       # overlap at the joints
+			_quad(st, a - ext + s, b + ext + s, b + ext - s, a - ext - s, y)
+			if k in ["primary", "secondary", "trunk"] and L > 4.0:
+				var s2 := Vector2(-d.y, d.x) * 0.12
+				_quad(lines, a + d + s2, b - d + s2, b - d - s2, a + d - s2, y + 0.006)
+			if k in ["primary", "secondary", "tertiary", "residential"] and L > 12.0 and rect.has_point(a):
+				car_spots.append([a, b, w])
+	_add(root, asphalt, Paint.ground("asphalt", 30.0), false)
+	_add(root, paths, Paint.ground("sidewalk", 10.0), false)
+	_add(root, lines, Paint.flat("#e8c33a", 0.8), false)
+
+	# buildings at their real heights; the ones in the region are obstacles (and roofs for line of sight)
+	var walls_low := SurfaceTool.new(); walls_low.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var walls_tower := SurfaceTool.new(); walls_tower.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var roofs := SurfaceTool.new(); roofs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n_in := 0
+	for bi in D.buildings.size():
+		var bd: Dictionary = D.buildings[bi]
+		var p := poly(bd.p)
+		var h: float = maxf(4.0, float(bd.h)); var mh: float = float(bd.get("mh", 0.0))
+		var tower := h >= 32.0
+		var col := Color(TOWER_COLS[bi % TOWER_COLS.size()] if tower else LOW_COLS[bi % LOW_COLS.size()])
+		var st := walls_tower if tower else walls_low
+		for i in p.size():
+			var a := p[i]; var b := p[(i + 1) % p.size()]
+			var e := b - a; if e.length() < 0.05: continue
+			var out := Vector3(e.y, 0, -e.x).normalized()
+			var A0 := Vector3(a.x, mh, a.y); var B0 := Vector3(b.x, mh, b.y); var A1 := Vector3(a.x, h, a.y); var B1 := Vector3(b.x, h, b.y)
+			_tri(st, A0, B0, B1, out, col); _tri(st, A0, B1, A1, out, col)
+		_flat(roofs, p, h, Color(ROOF_COLS[bi % ROOF_COLS.size()]))
+		var bb := Rect2(p[0], Vector2.ZERO)
+		for v in p: bb = bb.expand(v)
+		if rect.intersects(bb) and mh < 3.0:
+			n_in += 1
+			fill(grid, p, func(k): grid.block[k] = 1; grid.hgt[k] = maxf(grid.hgt[k], h))
+	_add(root, walls_low, _facade_mat("low"), true)
+	_add(root, walls_tower, _facade_mat("tower"), true)
+	_add(root, roofs, _facade_mat("roof"), true)
+
+	# parked and burnt-out cars along the streets of the region
+	car_spots.shuffle()
+	for c in car_spots.slice(0, 90):
+		var a: Vector2 = c[0]; var b: Vector2 = c[1]; var w: float = c[2]
+		var d := (b - a).normalized(); var side := 1.0 if rng.randf() < 0.5 else -1.0
+		var q := a.lerp(b, rng.randf_range(0.2, 0.8)) + Vector2(-d.y, d.x) * side * (w / 2.0 - 1.4)
+		if grid.walkable(q.x, q.y): B.car(Maps.CIVS[rng.randi() % 6], q.x, q.y, atan2(-d.y, d.x) + (PI if side < 0 else 0.0), rng.randf() < 0.3)
+	StreetDetails.build(D, B, grid, rect, rng)
+	B.commit()
+	grid.build_wide()
+
+	_landmarks(D, root)
+	var built := Maps.Built.new()
+	var F: Dictionary = def.fob
+	built.def = def; built.grid = grid; built.fob = Vector3(F.x, 0, F.z); built.fob_r = F.r
+	built.fleet = Maps.build_fleet(def, root)
+	print("OSM map %s: %d buildings drawn, %d in the region, %d roads, grid %dx%d" % [def.name, D.buildings.size(), n_in, D.roads.size(), grid.w, grid.h])
+	return built
+
+static func _quad(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2, y: float) -> void:
+	_tri(st, Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), Vector3.UP, Color.WHITE)
+	_tri(st, Vector3(a.x, y, a.y), Vector3(c.x, y, c.y), Vector3(d.x, y, d.y), Vector3.UP, Color.WHITE)
+
+static func _add(root: Node3D, st: SurfaceTool, mat: Material, shadows: bool) -> void:
+	var mesh := st.commit()
+	if mesh.get_surface_count() == 0: return
+	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
+## landmarks on the horizon at their real places (Millennium Dawn models): the Statue of Liberty, the Empire State
+## Building. Far beyond the fog, so they carry their own haze instead (half the way to the sky color).
+const LANDMARKS := [["md_liberty", 40.68925, -74.04450, 150.0, 19.22, 0.6], ["md_empire", 40.74844, -73.98566, 443.0, 19.25, 0.5]]
+
+static func _landmarks(D: Dictionary, root: Node3D) -> void:
+	var o: Array = D.origin
+	var kx := cos(deg_to_rad(float(o[0]))) * 111320.0
+	var haze := Color("#9fb0b8")
+	for L in LANDMARKS:
+		var n := Models.instance(L[0])
+		n.scale = Vector3.ONE * (float(L[3]) / float(L[4]))
+		n.position = Vector3((float(L[2]) - float(o[1])) * kx, 0.0, -(float(L[1]) - float(o[0])) * 110540.0)
+		n.rotation.y = L[5]
+		for mi in Models.meshes_of(n):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for k in mi.mesh.get_surface_count():
+				var m := mi.mesh.surface_get_material(k) as StandardMaterial3D
+				if m == null: continue
+				var d := m.duplicate() as StandardMaterial3D
+				d.disable_fog = true; d.metallic = 0.0; d.roughness = 1.0
+				d.albedo_color = Color(0.5, 0.5, 0.5); d.emission_enabled = true; d.emission = haze * 0.45
+				mi.set_surface_override_material(k, d)
+		root.add_child(n)

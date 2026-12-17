@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alien Lineup</title>
+<style>
+:root{--bg:#0d1013;--fg:#d9dedb;color-scheme:dark}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:13px system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated}
+</style></head><body>
+<script src="../game/lib/three.min.js"></script>
+<script src="../game/lib/GLTFLoader.js"></script>
+<script>
+// The kit2 alien models side by side in the game light, with the moving parts animated:
+// legs swing about the hip, the spire head turns and its guns elevate, the pod petals open.
+const col = h => new THREE.Color(h).convertSRGBToLinear();
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(renderer.domElement);
+let PX = +(new URLSearchParams(location.search).get('px') || 1);
+const scene = new THREE.Scene(); scene.background = col('#9fb0b8');
+const cam = new THREE.PerspectiveCamera(30, 1, 0.5, 3000);
+scene.add(new THREE.HemisphereLight(col('#c8d8f0'), col('#5e5640'), 0.32));
+const sun = new THREE.DirectionalLight(col('#fff0d4'), 1.1); sun.position.set(-60, 70, -35); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, far: 300 });
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.08; scene.add(sun, sun.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: col('#55585b'), roughness: 0.95 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const GLOW = new THREE.Color(1.0, 0.07, 0.025);
+const parts = {}; window.view = { yaw: -1.1, pitch: 0.75, dist: 70, tx: 4, tz: 0, t: null };
+const lineup = [['alien2_trooper', -14, 0], ['alien2_leader', -11, 0], ['alien2_recon', -8, 0, 3], ['alien2_drone', -4, 0, 4], ['alien2_walker', 4, 0], ['alien2_pod', 14, 0], ['alien2_spire', 26, 0]];
+for (const [name, x, z, y = 0] of lineup) new THREE.GLTFLoader().load(`../game/assets/${name}.glb?v=${Date.now()}`, g => {
+  const m = g.scene; m.position.set(x, y, z); m.rotation.y = -0.6; scene.add(m);
+  m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (/glow/i.test(o.material.name)) { o.material.color.set(0); o.material.emissive.copy(GLOW); o.material.emissiveIntensity = 4; o.material.toneMapped = false; } } });
+  parts[name] = m;
+});
+function resize() { renderer.setPixelRatio(1 / PX); renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const tan = i => new THREE.Vector3(-Math.sin(i * Math.PI / 2), 0, -Math.cos(i * Math.PI / 2)); // petal hinge axis in glTF space
+(function loop(now) {
+  const t = (view.t ?? now / 1000);
+  for (const n of ['alien2_trooper', 'alien2_leader', 'alien2_walker']) { const m = parts[n]; if (!m) continue;
+    const a = Math.sin(t * (n.includes('walker') ? 2 : 4)) * (n.includes('walker') ? 0.32 : 0.55);
+    m.getObjectByName('LegL').rotation.z = a; m.getObjectByName('LegR').rotation.z = -a; }
+  const s = parts.alien2_spire; if (s) { s.getObjectByName('SpireHead').rotation.y = t * 0.6; s.getObjectByName('SpireGuns').rotation.z = Math.sin(t) * 0.3; }
+  const p = parts.alien2_pod; if (p) for (let i = 0; i < 4; i++) { const k = (Math.sin(t * 0.8) * 0.5 + 0.5) * 1.1; p.getObjectByName('Petal' + i).quaternion.setFromAxisAngle(tan(i), k); }
+  const v = view; cam.position.set(v.tx + v.dist * Math.cos(v.pitch) * Math.cos(v.yaw), v.dist * Math.sin(v.pitch), v.tz + v.dist * Math.cos(v.pitch) * Math.sin(v.yaw));
+  cam.lookAt(v.tx, 2, v.tz); renderer.render(scene, cam); requestAnimationFrame(loop);
+})(0);
+</script>
+</body></html>
