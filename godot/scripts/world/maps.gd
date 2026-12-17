@@ -10,6 +10,7 @@ const CIVS := ["civ_sedan", "civ_taxi", "civ_suv", "civ_pickup", "civ_police", "
 ## the first blocks of the Financial District; the fleet lies in the Upper Bay to the south.
 const BATTERY := {
 	"name": "The Battery", "osm": "res://maps/lower_manhattan.json", "seed": 11,
+	"light": "morning",
 	"region": [-780.0, 200.0, -40.0, 880.0],            # x0, z0, x1, z1: where units can go
 	"fob": {"x": -450.0, "z": 540.0, "r": 60.0},          # the beachhead: Battery Park
 	"beach": [-620.0, 600.0], "ferry_slip": [-365.0, 860.0],   # where the amtracs and the ferry come ashore (kept clear of railings and props)
@@ -20,6 +21,7 @@ const BATTERY := {
 ## between the towers (One Liberty Plaza, 28 Liberty). The spire stands in Zuccotti Park.
 const FIDI := {
 	"name": "Financial District", "osm": "res://maps/lower_manhattan.json", "seed": 12,
+	"light": "golden",
 	"region": [-520.0, -320.0, 140.0, 430.0],
 	"fob": {"x": -400.0, "z": 360.0, "r": 40.0},
 	"fleet": {"carrier": [60.0, 1250.0, 0.25], "ddg": [-200.0, 1020.0, 0.35], "ferry": [-365.0, 868.0, PI / 2.0]},
@@ -38,6 +40,7 @@ const FIDI := {
 ## FDR Drive. Civilians are holed up at the Fulton Market; boats take them off at the pier.
 const SEAPORT := {
 	"name": "South Street Seaport", "osm": "res://maps/lower_manhattan.json", "seed": 13,
+	"light": "dusk",
 	"region": [150.0, -220.0, 780.0, 430.0],
 	"fob": {"x": 545.0, "z": 95.0, "r": 40.0},
 	"fleet": {"carrier": [900.0, 1500.0, 0.6], "ddg": [760.0, 760.0, 0.6], "ferry": [-365.0, 868.0, PI / 2.0]},
@@ -57,6 +60,7 @@ const SEAPORT := {
 ## A spire on the J. Owen Grundy Park pier covers the river; the company comes up from Liberty State Park.
 const JERSEY := {
 	"name": "Exchange Place", "osm": "res://maps/jersey_city.json", "seed": 21,
+	"light": "golden",
 	"region": [-350.0, -420.0, 560.0, 380.0],
 	"fob": {"x": 60.0, "z": 300.0, "r": 40.0},
 	"fleet": {"carrier": [900.0, 1300.0, 1.4], "ddg": [700.0, 380.0, 1.57], "ferry": [480.0, 420.0, PI / 2.0]},
@@ -75,6 +79,7 @@ const JERSEY := {
 ## up at the community center; boats come into the basin.
 const RED_HOOK := {
 	"name": "Red Hook", "osm": "res://maps/red_hook.json", "seed": 22,
+	"light": "dusk",
 	"industrial": true,                                   # container yards and cranes along the waterfront
 	"region": [-560.0, -600.0, 300.0, 200.0],
 	"fob": {"x": 0.0, "z": -150.0, "r": 40.0},
@@ -94,6 +99,7 @@ const RED_HOOK := {
 ## Lower Manhattan, the Civic Center: Broadway and Park Row up to City Hall Park, the Woolworth Building, Tweed.
 const CIVIC := {
 	"name": "Civic Center", "osm": "res://maps/lower_manhattan.json", "seed": 14,
+	"light": "haze",
 	"region": [-150.0, -950.0, 650.0, -230.0],
 	"fob": {"x": 231.0, "z": -527.0, "r": 40.0},
 	"fleet": {"carrier": [60.0, 1250.0, 0.25], "ddg": [-200.0, 1020.0, 0.35], "ferry": [-365.0, 868.0, PI / 2.0]},
@@ -111,6 +117,7 @@ const CIVIC := {
 ## comes down over Foley Square; three pylons around it (Collect Pond Park, Columbus Park, Centre Street) feed its shield.
 const MOTHERSHIP := {
 	"name": "Foley Square", "osm": "res://maps/lower_manhattan.json", "seed": 15,
+	"light": "dusk",
 	"region": [300.0, -967.0, 980.0, -330.0],
 	"fob": {"x": 470.0, "z": -390.0, "r": 40.0},
 	"fleet": {"carrier": [60.0, 1250.0, 0.25], "ddg": [-200.0, 1020.0, 0.35], "ferry": [-365.0, 868.0, PI / 2.0]},
@@ -142,6 +149,7 @@ class Built:
 	var wall_mesh: MultiMeshInstance3D
 	var pads: Array[Vector3] = []
 	var fleet := {}
+	var fires: Array[Vector3] = []     # burning wrecks (effects start them when the mission begins)
 
 static func build_fleet(def: Dictionary, root: Node3D) -> Dictionary:
 	var F: Dictionary = def.fleet

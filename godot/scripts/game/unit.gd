@@ -612,6 +612,7 @@ func die() -> void:
 		if model: model.rotation = Vector3(0.5, 0, 0.2)
 	if combat:
 		combat.fx.explosion(position + Vector3(0, 1, 0), 4.0)
+		combat.fx.fire(Vector3(position.x, position.y + 1.0, position.z), 1.3, 90.0)     # the wreck burns for a while
 		combat.say("We lost %s (%s)." % [callsign, def.name])
 
 ## a big bolt will land near: most Marines see it and throw themselves out of the way

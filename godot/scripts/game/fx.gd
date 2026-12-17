@@ -22,6 +22,11 @@ var scorch_mm: MultiMesh
 var bolt_mm: MultiMesh
 var tracer_mm: MultiMesh
 var glow_mm: MultiMesh
+var flame_mm: MultiMesh
+var flames: Array = []       # [pos, size, life, max_life]
+var fires: Array = []        # [pos, size, light or null, time left (INF: burns on)]
+const MAX_FLAMES := 400
+const MAX_FIRE_LIGHTS := 10
 
 func _ready() -> void:
 	var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.vertex_color_use_as_albedo = true
@@ -51,6 +56,20 @@ func _ready() -> void:
 	glow_mm = _mm(sph, MAX_BOLTS, gm, false)
 	for i in 6:
 		var l := OmniLight3D.new(); l.visible = false; l.shadow_enabled = false; add_child(l); lights.append(l); light_t.append(0.0)
+	var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/flame.gdshader")
+	var fq := QuadMesh.new(); fq.size = Vector2(1.4, 1.8)
+	flame_mm = _mm(fq, MAX_FLAMES, fm, false)
+
+## a fire that keeps burning (a wreck, a hit vehicle): flames, black smoke, and a flickering orange light on the
+## ground and the walls around it (the nearest few fires get a light; the rest only flames)
+func fire(p: Vector3, size := 1.0, duration := INF) -> void:
+	var light: OmniLight3D = null
+	var lit := 0
+	for f in fires: if f[2] != null: lit += 1
+	if lit < MAX_FIRE_LIGHTS:
+		light = OmniLight3D.new(); light.light_color = Color(1.0, 0.55, 0.22); light.omni_range = 9.0 + size * 6.0
+		light.light_energy = 2.0 * size; light.shadow_enabled = false; light.position = p + Vector3(0, 1.5, 0); add_child(light)
+	fires.append([p, size, light, duration])
 
 func _unlit_colored() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; return m
@@ -142,6 +161,29 @@ func tick(dt: float, bolts: Array) -> void:
 		if light_t[i] > 0.0:
 			light_t[i] -= dt; lights[i].light_energy *= pow(0.02, dt)
 			if light_t[i] <= 0.0: lights[i].visible = false
+	# fires: new flames and smoke, flicker
+	var keepf: Array = []
+	for f in fires:
+		f[3] -= dt
+		if f[3] <= 0.0:
+			if f[2]: (f[2] as OmniLight3D).queue_free()
+			continue
+		keepf.append(f)
+		var p: Vector3 = f[0]; var sz: float = f[1]
+		if randf() < dt * 14.0 * sz and flames.size() < MAX_FLAMES:
+			flames.append([p + Vector3(randf_range(-0.8, 0.8), 0.4, randf_range(-0.8, 0.8)) * sz, randf_range(0.8, 1.4) * sz, 0.0, randf_range(0.5, 0.9)])
+		if randf() < dt * 3.0 * sz: puff(p + Vector3(0, 2.0 * sz, 0), randf_range(1.5, 2.5) * sz, randf_range(5, 8), 0.12, 2.2)
+		if f[2]: (f[2] as OmniLight3D).light_energy = (1.6 + 0.8 * randf()) * sz
+	fires = keepf
+	n = 0; var keepl: Array = []
+	for fl in flames:
+		fl[2] += dt
+		if fl[2] >= fl[3]: continue
+		var k: float = fl[2] / fl[3]
+		fl[0].y += dt * 2.2
+		flame_mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * fl[1] * (1.0 - k * 0.6)), fl[0]))
+		flame_mm.set_instance_color(n, Color(1.0, lerpf(0.75, 0.3, k), lerpf(0.3, 0.05, k), (1.0 - k) * 0.9)); n += 1; keepl.append(fl)
+	flames = keepl; flame_mm.visible_instance_count = n
 	# bolts: a hot core along the flight direction and a red glow around it
 	n = mini(bolts.size(), MAX_BOLTS)
 	for i in n:

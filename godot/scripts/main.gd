@@ -25,10 +25,28 @@ var sim_time := 0.0
 var timescale := 1.0
 var prof := [0, 0, 0, 0]
 
-const LIGHT := { # the approved "day" preset (look test: sun 1.1, hemisphere 0.32, exposure 1.05)
-	"sun": "#fff0d4", "sun_energy": 1.35, "sky": "#c8d8f0", "ground": "#5e5640", "ambient": 0.17, "bg": "#9fb0b8",
-	"sun_from": Vector3(-60, 70, -35), "exposure": 0.74, "fog": [300.0, 2400.0],
+## time of day per map ("light" in the map definition): a low sun (20-35 degrees) with long shadows, warm light,
+## cool sky fill in the shadows, a warm or cool haze on the horizon. The camera mostly looks east-north-east, so the
+## sun comes from the south and the side: faces are lit, shadows fall across the view.
+const LIGHTS := {
+	"morning": {"sun": "#fff0d8", "sun_energy": 1.4, "sky": "#a9c2de", "ground": "#5e5640", "ambient": 0.2, "bg": "#c9cfd2",
+		"sun_from": Vector3(50, 42, 60), "exposure": 0.76, "fog": [300.0, 2400.0]},
+	"golden": {"sun": "#ffd6a0", "sun_energy": 1.55, "sky": "#9fb4cf", "ground": "#5e5640", "ambient": 0.19, "bg": "#d6c2a4",
+		"sun_from": Vector3(-30, 40, 70), "exposure": 0.78, "fog": [280.0, 2200.0]},
+	"dusk": {"sun": "#ff9858", "sun_energy": 1.3, "sky": "#6f7fa0", "ground": "#4a4036", "ambient": 0.2, "bg": "#c48a6a",
+		"sun_from": Vector3(-80, 32, 35), "exposure": 0.86, "fog": [250.0, 2000.0]},
+	"haze": {"sun": "#ffe6c0", "sun_energy": 1.25, "sky": "#b5c0c8", "ground": "#5e5640", "ambient": 0.24, "bg": "#bdb5a8",
+		"sun_from": Vector3(-40, 52, 50), "exposure": 0.78, "fog": [220.0, 1900.0]},
 }
+var LIGHT: Dictionary = LIGHTS.golden
+
+## the map this run builds: the mission's, or --map=<id> to just look at one
+func _map_id() -> String:
+	var id := "battery"
+	var want: String = Game.args.get("mission", Game.next.get("mission", Game.args.get("test", "")))
+	if MISSIONS.has(want): id = MISSIONS[want][1]
+	if Game.args.has("map"): id = Game.args.map
+	return id
 
 func _ready() -> void:
 	view = SubViewport.new()
@@ -47,16 +65,15 @@ func _ready() -> void:
 	_resize()
 
 	world = Node3D.new(); view.add_child(world)
+	LIGHT = LIGHTS.get(Game.args.get("light", Maps.DEFS[_map_id()].get("light", "golden")), LIGHTS.golden)
 	_setup_light()
 	rig = CameraRig.new(); world.add_child(rig)
+	apply_settings()
 	view.audio_listener_enable_3d = true
 
 	var t0 := Time.get_ticks_msec()
 	# which map: the mission's (MISSIONS: id -> [class, map]), or --map=<id> to just look at one
-	var map_id := "battery"
-	var want: String = Game.args.get("mission", Game.next.get("mission", Game.args.get("test", "")))
-	if MISSIONS.has(want): map_id = MISSIONS[want][1]
-	if Game.args.has("map"): map_id = Game.args.map
+	var map_id := _map_id()
 	map = Maps.build_any(Maps.DEFS[map_id], world, [[110.0, -125.0]])
 	print("MAP built in %d ms" % (Time.get_ticks_msec() - t0))
 	rig.target = map.fob
@@ -82,6 +99,7 @@ func _ready() -> void:
 	commander = Commander.new(); commander.company = company; commander.rig = rig; commander.view = view
 	add_child(commander)
 	fx = Fx.new(); world.add_child(fx)
+	for f in map.fires: fx.fire(f, randf_range(0.7, 1.2))
 	combat = Combat.new(); world.add_child(combat)
 	combat.setup(map.grid, company, fx, map.fob, map.fob_r)
 	allies = Company.new(); allies.allied = true; world.add_child(allies)
@@ -104,7 +122,7 @@ func _ready() -> void:
 		var c: PackedStringArray = Game.args.cam.split(",")
 		rig.target = Vector3(c[0].to_float(), 0, c[1].to_float()); rig.dist = c[2].to_float(); rig.dist_t = rig.dist
 		if c.size() > 3: rig.az = c[3].to_float()
-		if c.size() > 4: rig.el = c[4].to_float()
+		if c.size() > 4: rig.el = c[4].to_float(); rig.cinematic = true     # QA views may go to street level
 	# watchdog: test and screenshot runs always close, even if a mission never reaches its last shot
 	# (--quit_s=<real seconds>; default 360 s for windowed shot runs, none for plain play)
 	var limit := float(Game.args.get("quit_s", "360" if (Game.args.has("shot") or Game.args.has("shots")) else "0"))
@@ -170,7 +188,7 @@ func _mission_over(won: bool) -> void:
 		get_tree().reload_current_scene())
 
 func _resize() -> void:
-	var px: float = clampf(float(Game.settings.px), 1.0, 3.0)
+	var px: float = clampf(float(Game.settings.px), 1.0, 4.0)
 	var s := get_viewport().get_visible_rect().size
 	view.size = Vector2i(maxi(64, int(s.x / px)), maxi(64, int(s.y / px)))
 
@@ -201,6 +219,8 @@ func _setup_light() -> void:
 	for i in 7: env.set_glow_level(i, i in [1, 2, 3])
 	# soft contact shading
 	env.ssao_radius = 1.4; env.ssao_intensity = 1.8; env.ssao_power = 1.4; env.ssao_detail = 0.4; env.ssao_light_affect = 0.15
+	# grade: a little less saturation, a little more contrast (warm light and cool sky fill do the rest)
+	env.adjustment_enabled = true; env.adjustment_saturation = 0.88; env.adjustment_contrast = 1.06
 	var we := WorldEnvironment.new(); we.environment = env; world.add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.light_color = Color(LIGHT.sun); sun.light_energy = LIGHT.sun_energy
@@ -213,8 +233,16 @@ func _setup_light() -> void:
 	apply_settings()
 
 ## the graphics settings (F10 menu): pixel size, shadows, glow, contact shading
+var edges: MeshInstance3D
+
 func apply_settings() -> void:
 	var S: Dictionary = Game.settings
+	if edges == null and rig and rig.cam:     # the silhouette pass: a quad that covers the screen, drawn last
+		edges = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(2, 2); edges.mesh = q
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/edges.gdshader"); m.render_priority = 127
+		edges.material_override = m; edges.extra_cull_margin = 16384.0; edges.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rig.cam.add_child(edges); edges.position = Vector3(0, 0, -2)
+	if edges: edges.visible = bool(S.get("edges", true))
 	sun.shadow_enabled = S.shadows
 	env.glow_enabled = S.glow
 	env.ssao_enabled = S.ssao
@@ -459,7 +487,7 @@ func _run_test(name: String) -> void:
 				for c in 2: figs[6 + c].animate(1.0 / 60.0, 1.5 * c, false, false, false)
 				await get_tree().process_frame
 			for v in [["side", 0.35, 0.15, 15.0], ["front", 0.6, 0.2, 6.0], ["street", PI / 2.0 + 0.6, 0.35, 12.0], ["far", 0.8, 0.9, 45.0]]:
-				rig.target = at + Vector3(0, 0.9, 1.6 if v[0] == "front" else 0.0); rig.dist = v[3]; rig.dist_t = v[3]; rig.az = v[1]; rig.el = v[2]
+				rig.target = at + Vector3(0, 0.9, 1.6 if v[0] == "front" else 0.0); rig.dist = v[3]; rig.dist_t = v[3]; rig.az = v[1]; rig.el = v[2]; rig.cinematic = true
 				for k in 10: await get_tree().process_frame
 				await _shot("%s_%s.png" % [base, v[0]])
 	if combat.kills > 0:
@@ -474,7 +502,7 @@ func _run_test(name: String) -> void:
 		for u in p.units: if u.arrived: arrived += 1
 		for u in p.units: if not u.arrived: print("  not there: %s at (%.0f, %.0f) goal (%.0f, %.0f) spd %.1f" % [u.callsign, u.position.x, u.position.z, u.goal.x, u.goal.z, u.spd])
 		print("TEST %s center=(%.0f, %.0f) arrived %d/%d" % [p.id, p.center().x, p.center().z, arrived, p.units.size()])
-	await RenderingServer.frame_post_draw
+	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw   # headless never draws: it would wait forever
 	get_tree().quit()
 
 func _spire_shots(base: String) -> void:
@@ -514,7 +542,7 @@ func _mothership_shots(base: String) -> void:
 	await get_tree().process_frame
 	var A: Vector3 = mission.ANCHOR
 	var look := func(at: Vector3, dist: float, el: float, az := PI / 2.0) -> void:
-		rig.target = at; rig.dist = dist; rig.dist_t = dist; rig.el = el; rig.az = az
+		rig.target = at; rig.dist = dist; rig.dist_t = dist; rig.el = el; rig.az = az; rig.cinematic = true
 	look.call(A + Vector3(0, 150, 350), 420.0, 0.02)
 	await _until(7.0); await _shot(base + "_arrive.png")
 	await _until(13.0); await _shot(base + "_tether.png")

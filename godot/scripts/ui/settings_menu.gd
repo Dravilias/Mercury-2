@@ -19,14 +19,14 @@ func _ready() -> void:
 	col.add_child(_label("GRAPHICS", 18, Color("#ffd27a")))
 	var px_row := HBoxContainer.new(); col.add_child(px_row)
 	var px_l := _label("", 15); px_l.custom_minimum_size = Vector2(150, 0); px_row.add_child(px_l)
-	var slider := HSlider.new(); slider.min_value = 1.0; slider.max_value = 3.0; slider.step = 0.25
+	var slider := HSlider.new(); slider.min_value = 1.0; slider.max_value = 4.0; slider.step = 0.25
 	slider.value = float(Game.settings.px); slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL; slider.focus_mode = Control.FOCUS_NONE
 	px_row.add_child(slider)
 	var show_px := func(v: float) -> void: px_l.text = "Pixel size  %.2f%s" % [v, "  (off)" if v <= 1.0 else ""]
 	show_px.call(slider.value)
 	slider.value_changed.connect(func(v: float):
 		Game.settings.px = v; show_px.call(v); _commit())
-	for item in [["shadows", "Shadows"], ["glow", "Glow on lights and fire"], ["ssao", "Soft contact shading"]]:
+	for item in [["shadows", "Shadows"], ["glow", "Glow on lights and fire"], ["ssao", "Soft contact shading"], ["edges", "Outline edges"]]:
 		var cb := CheckBox.new(); cb.text = item[1]; cb.button_pressed = bool(Game.settings[item[0]]); cb.focus_mode = Control.FOCUS_NONE
 		cb.add_theme_font_size_override("font_size", 15)
 		var key: String = item[0]

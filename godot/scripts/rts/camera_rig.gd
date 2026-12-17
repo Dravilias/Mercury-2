@@ -15,6 +15,9 @@ var pan_enabled := true
 var lift := 0.0                     # extra elevation needed to see over the buildings around the target
 var free_spot: Callable             # (x, z) -> the nearest open spot (Vector2)
 var height_at: Callable              # (x, z) -> the height of whatever stands there (roofs), for not clipping into buildings
+var cinematic := false              # scripted shots and test cameras: any angle, street level allowed
+var snap := true                    # keep the camera on the low-res pixel grid (no shimmer while panning)
+const MIN_EL := 0.87                # gameplay: never flatter than 50 degrees, so no horizon shows
 
 const MIN_DIST := 18.0
 const MAX_DIST := 600.0
@@ -31,7 +34,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP: dist_t = clampf(dist_t * 0.89, MIN_DIST, MAX_DIST)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: dist_t = clampf(dist_t * 1.12, MIN_DIST, MAX_DIST)
 	elif e is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
-		az += e.relative.x * 0.006; el = clampf(el - e.relative.y * 0.004, 0.35, 1.45)
+		az += e.relative.x * 0.006; el = clampf(el - e.relative.y * 0.004, MIN_EL, 1.45)
 
 func _process(dt: float) -> void:
 	if pan_enabled and follow == null:
@@ -52,7 +55,8 @@ func _process(dt: float) -> void:
 	# other districts) comes into view; zoomed out it looks down on the battle like a map
 	var k := clampf((dist - 22.0) / 130.0, 0.0, 1.0)
 	var s := k * k * (3.0 - 2.0 * k)
-	var e := lerpf(minf(0.2, el), el, s)
+	var e := lerpf(minf(0.2, el), el, s) if cinematic else maxf(el, MIN_EL)
+	if not cinematic: s = 1.0          # gameplay: no street-level drop, no looking up at the horizon
 	var jitter := Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * shake * 1.2 if shake > 0.0 else Vector3.ZERO
 	# close in, the point we look at must be in the street, not inside a building: slide it to the nearest open spot
 	if height_at.is_valid() and free_spot.is_valid() and dist_t < 110.0 and float(height_at.call(target.x, target.z)) > 3.0:
@@ -76,6 +80,21 @@ func _process(dt: float) -> void:
 	# close in and low, look up a little toward the horizon; not when the camera had to rise out of a canyon
 	var look_up := (1.0 - s) * dist * 0.18 * clampf(1.0 - lift / 0.3, 0.0, 1.0)
 	cam.look_at(target + Vector3(0, look_up, 0), Vector3.UP)
+	if snap and shake <= 0.0: _snap_to_pixels()
+
+## move the camera by less than one low-res pixel so its position sits on the pixel grid of the view plane: static
+## edges then stay on the same pixels while panning instead of crawling
+func _snap_to_pixels() -> void:
+	var vp := cam.get_viewport()
+	if vp == null: return
+	var h := float(vp.get_visible_rect().size.y)
+	if h < 8.0: return
+	var d := cam.global_position.distance_to(target)
+	var texel := 2.0 * d * tan(deg_to_rad(cam.fov) * 0.5) / h
+	var bx := cam.global_transform.basis.x; var by := cam.global_transform.basis.y
+	var p := cam.global_position
+	var dx := p.dot(bx); var dy := p.dot(by)
+	cam.global_position = p + bx * (roundf(dx / texel) * texel - dx) + by * (roundf(dy / texel) * texel - dy)
 
 ## is the line from the target to the camera at elevation e clear of buildings?
 func _clear(e: float) -> bool:

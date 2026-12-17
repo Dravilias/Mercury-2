@@ -161,6 +161,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	var lines := SurfaceTool.new(); lines.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var LEVEL := {"motorway": 0.05, "trunk": 0.05, "primary": 0.045, "secondary": 0.04, "tertiary": 0.035, "residential": 0.03, "unclassified": 0.03, "service": 0.025, "pedestrian": 0.02, "footway": 0.022}
 	var car_spots: Array = []
+	var fires: Array[Vector3] = []
 	for rd in D.roads:
 		var p := poly(rd.p)
 		var k: String = rd.k
@@ -220,6 +221,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 					_tri(piers, Vector3(a2.x, 0.25, a2.y), Vector3(b2.x, 0.25, b2.y), Vector3(b2.x, -2.0, b2.y), out, Color(0.7, 0.7, 0.7))
 					_tri(piers, Vector3(a2.x, 0.25, a2.y), Vector3(b2.x, -2.0, b2.y), Vector3(a2.x, -2.0, a2.y), out, Color(0.7, 0.7, 0.7))
 		if near.intersects(bb) and mh < 3.0: _roof_stuff(B, p, bb, area, h, fam, rng)
+		if fam == 0 and h >= 10.0 and h < 40.0 and mh < 3.0 and rect.intersects(bb) and rng.randf() < 0.6: _fire_escape(B, p, h, rng)
 		if rect.intersects(bb) and mh < 3.0:
 			n_in += 1
 			fill(grid, p, func(k): grid.block[k] = 1; grid.hgt[k] = maxf(grid.hgt[k], h))
@@ -232,11 +234,14 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 
 	# parked and burnt-out cars along the streets of the region
 	car_spots.shuffle()
-	for c in car_spots.slice(0, 90):
+	for c in car_spots.slice(0, 180):
 		var a: Vector2 = c[0]; var b: Vector2 = c[1]; var w: float = c[2]
 		var d := (b - a).normalized(); var side := 1.0 if rng.randf() < 0.5 else -1.0
 		var q := a.lerp(b, rng.randf_range(0.2, 0.8)) + Vector2(-d.y, d.x) * side * (w / 2.0 - 1.4)
-		if grid.walkable(q.x, q.y): B.car(Maps.CIVS[rng.randi() % 6], q.x, q.y, atan2(-d.y, d.x) + (PI if side < 0 else 0.0), rng.randf() < 0.3)
+		if grid.walkable(q.x, q.y):
+			var wreck := rng.randf() < 0.3
+			B.car(Maps.CIVS[rng.randi() % 6], q.x, q.y, atan2(-d.y, d.x) + (PI if side < 0 else 0.0), wreck)
+			if wreck and rng.randf() < 0.4: fires.append(Vector3(q.x, 0.5, q.y))      # some wrecks still burn
 	StreetDetails.build(D, B, grid, rect, rng)
 	var filled := 0 if Game.args.has("noprops") else StreetDetails.open_ground(D, def, B, grid, rect, rng)      # --noprops: without them (tests)
 	if def.has("ferry_slip") and def.fleet.has("ferry"): _ferry_slip(B, def)
@@ -246,6 +251,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	_landmarks(D, root)
 	var built := Maps.Built.new()
 	var F: Dictionary = def.fob
+	built.fires = fires
 	built.def = def; built.grid = grid; built.fob = Vector3(F.x, 0, F.z); built.fob_r = F.r
 	built.fleet = Maps.build_fleet(def, root)
 	print("OSM map %s: %d buildings drawn, %d in the region, %d roads, %d open spots filled, grid %dx%d" % [def.name, D.buildings.size(), n_in, D.roads.size(), filled, grid.w, grid.h])
@@ -395,6 +401,31 @@ static func see_through_at(cam: Vector3, focus: Vector3, r: float) -> void:
 	for m in [facade_mat, roof_mat]:
 		if m:
 			m.set_shader_parameter("cut_cam", cam); m.set_shader_parameter("cut_focus", focus); m.set_shader_parameter("cut_r", r)
+
+## a fire escape on the longest wall of a brick walk-up: a landing at every floor from the second up, railings,
+## and the ladders between them (iron, black)
+static func _fire_escape(B: SceneryBuilder, p: PackedVector2Array, h: float, rng: RandomNumberGenerator) -> void:
+	var best := 0; var bl := 0.0
+	for i in p.size():
+		var l := p[i].distance_to(p[(i + 1) % p.size()])
+		if l > bl: bl = l; best = i
+	if bl < 8.0: return
+	var a := p[best]; var b := p[(best + 1) % p.size()]
+	var d := (b - a) / bl; var out := Vector2(d.y, -d.x)
+	var c := a.lerp(b, rng.randf_range(0.3, 0.7)) + out * 0.65
+	var yaw := atan2(-d.y, d.x)
+	var iron := Paint.flat("#1e1e1f", 0.6)
+	var y := 4.2 + 3.4
+	while y < h - 1.5:
+		B.box(Vector3(3.6, 0.08, 1.2), iron, Vector3(c.x, y, c.y), yaw)
+		var rail := c + out * 0.58
+		B.box(Vector3(3.6, 0.05, 0.05), iron, Vector3(rail.x, y + 0.95, rail.y), yaw)
+		for e in [-1.75, 1.75]:
+			var q := rail + d * float(e)
+			B.box(Vector3(0.05, 0.95, 0.05), iron, Vector3(q.x, y + 0.48, q.y))
+		var lad := c + d * 1.0                             # the ladder to the next landing, slanted
+		B.box(Vector3(0.12, 3.6, 0.5), iron, Vector3(lad.x, y + 1.7, lad.y), yaw + 0.0)
+		y += 3.4
 
 static func _add(root: Node3D, st: SurfaceTool, mat: Material, shadows: bool) -> void:
 	var mesh := st.commit()

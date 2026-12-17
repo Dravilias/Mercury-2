@@ -139,6 +139,7 @@ func kill_enemy(e: Alien, by: Unit) -> void:
 	elif e.type == "walker":
 		boom(p, 6.0, 0.0, false)
 		for k in 18: fx.puff(p + Vector3(randf_range(-3, 3), randf_range(-1, 2), randf_range(-3, 3)), randf_range(2, 3.5), randf_range(6, 10), 0.18)
+		fx.fire(Vector3(e.position.x, 1.0, e.position.z), 1.4, 75.0)     # a dead walker burns
 		for mi in Models.meshes_of(e.body):
 			for s in mi.mesh.get_surface_count(): mi.set_surface_override_material(s, Models.burnt(mi.mesh.surface_get_material(s)))
 		e.halo.visible = false

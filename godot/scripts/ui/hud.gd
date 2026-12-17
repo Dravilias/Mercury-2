@@ -21,7 +21,7 @@ var combat: Combat               # set by main: alien squads for the far-zoom ma
 var view: SubViewport            # the low-res 3D view (markers are placed through its camera)
 var markers: Control
 
-const BG := Color(0.05, 0.06, 0.05, 0.86)
+const BG := Color(0.07, 0.08, 0.09, 0.88)     # dark slate
 const FG := Color("#eef0e6")
 const DIM := Color("#a9ad9f")
 const SEL := Color("#7fe07f")
@@ -68,16 +68,45 @@ func setup(c: Company, r: CameraRig) -> void:
 	company.message.connect(say)
 	_refresh()
 
-const OURS := Color("#4aa8ff")
+const OURS := Color("#3fc8b8")     # friendly: teal
 const THEIRS := Color("#ff4a3a")
+
+const TAG := {"m1a2": "TK", "m2_bradley": "BR", "stryker": "ST", "hmmwv": "HV", "aav7": "AV", "ah64d": "AH", "uh60m": "BH"}
+
+## close in: a small dark tag over each vehicle and helicopter (TK-2, AH-1) and one over each infantry squad (SQ 1)
+func _draw_tags(k: Vector2, font: Font, a: float) -> void:
+	for pi in company.platoons.size():
+		var p := company.platoons[pi]
+		if p.status != "landed": continue
+		var alive := p.alive_units()
+		if alive.is_empty(): continue
+		var items: Array = []
+		if alive[0].kind == "soldier":
+			var c := Vector3.ZERO
+			for u in alive: c += u.position
+			items.append([c / alive.size() + Vector3(0, 3.2, 0), "SQ %d" % (pi + 1), alive.any(func(u): return company.selected.has(u))])
+		else:
+			for i in alive.size():
+				var u: Unit = alive[i]
+				items.append([u.position + Vector3(0, 4.5 if u.kind != "heli" else 5.5, 0), "%s-%d" % [TAG.get(u.unit_type, "UN"), i + 1], company.selected.has(u)])
+		for it in items:
+			if rig.cam.is_position_behind(it[0]): continue
+			var sp := rig.cam.unproject_position(it[0]) * k
+			var w := font.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			var r := Rect2(sp - Vector2(w / 2.0 + 4.0, 8.0), Vector2(w + 8.0, 14.0))
+			markers.draw_rect(r, Color(0.03, 0.05, 0.06, 0.78 * a))
+			markers.draw_rect(r, Color(SEL if it[2] else OURS, 0.8 * a), false, 1.0)
+			markers.draw_string(font, sp + Vector2(-w / 2.0, 3.5), it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.95 * a))
 
 ## once units are specks (zoomed out), a badge over each platoon and a diamond over each alien squad
 func _draw_markers() -> void:
 	if rig == null or rig.cam == null or view == null: return
-	var a := clampf((rig.dist - 170.0) / 80.0, 0.0, 1.0)
-	if a <= 0.0: return
 	var k := markers.size / Vector2(view.size)
 	var font := ThemeDB.fallback_font
+	var near_a := clampf((200.0 - rig.dist) / 40.0, 0.0, 1.0)
+	if near_a > 0.0 and not rig.cinematic: _draw_tags(k, font, near_a)
+	var a := clampf((rig.dist - 170.0) / 80.0, 0.0, 1.0)
+	if a <= 0.0: return
 	for i in company.platoons.size():
 		var p := company.platoons[i]
 		if p.status != "landed": continue

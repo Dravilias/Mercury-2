@@ -93,6 +93,31 @@ static func build(D: Dictionary, B: SceneryBuilder, grid: NavGrid, rect: Rect2, 
 					elif roll < 0.82: B.box(Vector3(0.5, 1.0, 0.45), [red, yellow, blue][rng.randi() % 3], Vector3(q2.x, 0.5, q2.y), atan2(-d.y, d.x))   # newspaper box
 			t += rng.randf_range(24.0, 32.0); side = -side
 
+	# the road surface itself: manholes, patched asphalt, cracks (decals just above the road, never blocking)
+	var patch_dark := Paint.flat("#34373a", 0.95); var patch_light := Paint.flat("#5a5c5c", 0.95)
+	var crack := Paint.flat("#232527", 1.0); var iron := Paint.flat("#2a2826", 0.6)
+	for s in segs:
+		var a: Vector2 = s[0]; var b: Vector2 = s[1]; var w: float = s[2]
+		if not rect.has_point(a): continue
+		var L := a.distance_to(b); var d := (b - a) / L; var perp := Vector2(-d.y, d.x); var yaw := atan2(-d.y, d.x)
+		var t := rng.randf_range(5.0, 20.0)
+		while t < L - 3.0:
+			var q := a + d * t + perp * rng.randf_range(-w * 0.3, w * 0.3)
+			var roll := rng.randf()
+			if roll < 0.35:
+				var mh := CylinderMesh.new(); mh.top_radius = 0.45; mh.bottom_radius = 0.45; mh.height = 0.02; mh.radial_segments = 8
+				B.add_mesh(mh, Transform3D(Basis(), Vector3(q.x, 0.066, q.y)), iron)
+			elif roll < 0.75:
+				var pm := PlaneMesh.new(); pm.size = Vector2(rng.randf_range(2.0, 6.0), rng.randf_range(1.2, w * 0.45))
+				B.add_mesh(pm, Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.08, 0.08)), Vector3(q.x, 0.062, q.y)), patch_dark if rng.randf() < 0.6 else patch_light)
+			else:
+				var ang := yaw + rng.randf_range(-0.6, 0.6)
+				var basis := Basis(Vector3.UP, ang)
+				for k in 3:
+					var bm := BoxMesh.new(); bm.size = Vector3(rng.randf_range(1.0, 2.6), 0.005, 0.07)
+					B.add_mesh(bm, Transform3D(Basis(Vector3.UP, ang + rng.randf_range(-0.5, 0.5)), Vector3(q.x, 0.064, q.y) + basis * Vector3(k * 1.6, 0, rng.randf_range(-0.3, 0.3))), crack)
+			t += rng.randf_range(14.0, 30.0)
+
 	# park benches along footpaths, inside the region
 	for rd in D.roads:
 		if rd.k != "footway": continue

@@ -2,7 +2,8 @@
 extends Node
 
 var settings := {
-	"px": 1.5,          # one rendered pixel = px screen pixels (the approved look); F10 menu: 1 to 3
+	"px": 3.0,          # one rendered pixel = px screen pixels: 3 = the 3D scene at a third of the screen (F10: 1 to 4)
+	"edges": true,      # a subtle darker line on silhouettes in the low-res image
 	"shadows": true,
 	"glow": true,       # bloom around bright things: alien lights, explosions, the tether
 	"ssao": true,       # soft shading where things meet (buildings on the street, units on the ground)
