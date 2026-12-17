@@ -11,7 +11,8 @@ const HEIGHT := 7.46                 # the model's own units; scaled to 1.8 m
 var skel: Skeleton3D
 var body: Node3D
 var bones := {}                      # name -> [index, rest local rotation, rest global basis (model space), rest local position]
-var phase := 0.0
+var phase := randf() * TAU            # each man on his own step, so a squad never walks in lockstep
+var stride := randf_range(0.92, 1.08)
 var recoil := 0.0
 var lie := 0.0
 var aim_amt := 0.0
@@ -120,7 +121,7 @@ func animate(dt: float, speed: float, aiming: bool, kneel: bool, down: bool) -> 
 	recoil = maxf(0.0, recoil - dt * 8.0)
 	lie = move_toward(lie, 1.0 if down else 0.0, dt * 3.0)
 	var running := speed > 3.0
-	if speed > 0.1: phase += dt * speed * (2.2 if running else 2.6)
+	if speed > 0.1: phase += dt * speed * (2.2 if running else 2.6) * stride
 	var s := sin(phase); var c := cos(phase)
 	var amp := 0.0 if speed <= 0.1 else (0.75 if running else 0.5)
 	var crouch := 1.0 if (kneel and speed <= 0.1) else 0.0

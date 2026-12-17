@@ -65,7 +65,43 @@ func setup(type_id: String, g: NavGrid, pos: Vector3, face: float) -> void:
 		radius = maxf(aabb.size.x, aabb.size.z) * 0.45
 	if kind == "heli":
 		main_rotor = model.find_child("MainRotor", true, false); tail_rotor = model.find_child("TailRotor", true, false)
+		_heli_dressing()
 	_build_ring()
+
+var rotor_disc: MeshInstance3D
+
+## a helicopter in flight: a faint blur disc where the main rotor turns, red and green navigation lights on the sides,
+## a white one at the tail
+func _heli_dressing() -> void:
+	if main_rotor:
+		var bb := AABB(); var first := true
+		for mi in Models.meshes_of(main_rotor):
+			var b: AABB = Models.local_xform(main_rotor, mi) * mi.get_aabb()
+			bb = b if first else bb.merge(b); first = false
+		var rad := maxf(bb.size.x, bb.size.z) * 0.5
+		if rad > 1.0:
+			rotor_disc = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = rad; c.bottom_radius = rad; c.height = 0.02; c.radial_segments = 24
+			rotor_disc.mesh = c
+			var g := Gradient.new(); g.set_color(0, Color(0.1, 0.1, 0.1, 0.05)); g.set_color(1, Color(0.1, 0.1, 0.1, 0.32))
+			var gt := GradientTexture2D.new(); gt.gradient = g; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
+			var m := StandardMaterial3D.new(); m.albedo_texture = gt; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			rotor_disc.material_override = m; rotor_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			rotor_disc.position = main_rotor.position + Vector3(bb.get_center().x, bb.get_center().y, bb.get_center().z)
+			main_rotor.get_parent().add_child(rotor_disc)
+	var hull := AABB(); var first_h := true
+	for mi in Models.meshes_of(model):
+		if (main_rotor and main_rotor.is_ancestor_of(mi)) or (tail_rotor and tail_rotor.is_ancestor_of(mi)): continue
+		var b: AABB = Models.local_xform(model, mi) * mi.mesh.get_aabb()
+		hull = b if first_h else hull.merge(b); first_h = false
+	for l in [[Vector3(hull.get_center().x, hull.get_center().y, hull.position.z), Color(1.0, 0.1, 0.05)],
+			[Vector3(hull.get_center().x, hull.get_center().y, hull.end.z), Color(0.1, 1.0, 0.2)],
+			[Vector3(hull.position.x, hull.get_center().y + hull.size.y * 0.2, hull.get_center().z), Color(1, 1, 0.9)]]:
+		var s := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.12; sm.height = 0.24; sm.radial_segments = 6; sm.rings = 3
+		s.mesh = sm
+		var mat := StandardMaterial3D.new(); mat.albedo_color = Color.BLACK; mat.emission_enabled = true; mat.emission = l[1]; mat.emission_energy_multiplier = 6.0
+		s.material_override = mat; s.position = l[0]; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		model.add_child(s)
 
 ## called once the unit is in the scene tree (rigs need global transforms)
 func rig() -> void:
@@ -319,6 +355,7 @@ func _tick_heli(dt: float, input: Dictionary) -> void:
 	if model: model.rotation = Vector3(clampf(side * 0.012, -0.2, 0.2), 0, -clampf(fwd * 0.01, -0.25, 0.25))
 	var spin := 26.0 if (alt > 0.2 or controlled) else 3.0
 	if main_rotor: main_rotor.rotation.y += dt * spin
+	if rotor_disc: rotor_disc.visible = spin > 10.0
 	if tail_rotor: tail_rotor.rotation.z += dt * spin * 3.0
 
 func _turn_toward(a: float, b: float, step: float) -> float:

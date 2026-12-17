@@ -1,5 +1,5 @@
-## Battle effects, all batched: tracers (lines), sparks and debris (unlit cubes), smoke (lit cubes that grow and sink
-## away), scorch marks on the ground, short flashes of light, and the aliens' energy bolts.
+## Battle effects, all batched: tracers (lines), sparks and debris (unlit cubes), smoke (soft billboards that grow and
+## fade), scorch marks on the ground, short flashes of light, and the aliens' energy bolts.
 class_name Fx
 extends Node3D
 
@@ -30,9 +30,9 @@ func _ready() -> void:
 	add_child(li)
 	spark_mm = _mm(BoxMesh.new(), MAX_SPARKS, _unlit_colored(), false)
 	tracer_mm = _mm(BoxMesh.new(), 400, _unlit_colored(), false)     # tracers: thin glowing rods, thick enough to read at low resolution
-	var sm := StandardMaterial3D.new(); sm.vertex_color_use_as_albedo = true; sm.roughness = 1.0
-	var puff_mesh := SphereMesh.new(); puff_mesh.radius = 0.5; puff_mesh.height = 1.0; puff_mesh.radial_segments = 7; puff_mesh.rings = 4
-	smoke_mm = _mm(puff_mesh, MAX_SMOKE, sm, false)      # low-poly balls: read as puffs, not crates
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/smoke.gdshader")
+	var puff_mesh := QuadMesh.new(); puff_mesh.size = Vector2(1.6, 1.6)
+	smoke_mm = _mm(puff_mesh, MAX_SMOKE, sm, false)      # soft camera-facing puffs with lumpy edges
 	var disc := CylinderMesh.new(); disc.top_radius = 0.5; disc.bottom_radius = 0.5; disc.height = 0.02; disc.radial_segments = 10
 	# scorch marks: soft-edged, so they read as burns on the ground and not as holes in it
 	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0.85)); g.set_color(1, Color(1, 1, 1, 0.0)); g.add_point(0.55, Color(1, 1, 1, 0.5))
@@ -132,9 +132,11 @@ func tick(dt: float, bolts: Array) -> void:
 		if s[2] <= 0.0: continue
 		var k: float = 1.0 - s[2] / s[3]
 		s[0].y += dt * s[5]
-		var size: float = s[1] * (0.6 + k * 1.2) * (1.0 - k * k)    # grows, then shrinks away
-		smoke_mm.set_instance_transform(n, Transform3D(Basis(Vector3(0.3, 1, 0.2).normalized(), k * 1.5).scaled(Vector3.ONE * size), s[0]))
-		var g: float = s[4] * 0.6; smoke_mm.set_instance_color(n, Color(g, g * 0.97, g * 0.92)); n += 1; keep.append(s)
+		var size: float = s[1] * (0.7 + k * 1.6)                     # keeps growing as it thins out
+		smoke_mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * size), s[0]))
+		var g: float = s[4] * 0.6
+		var a: float = minf(1.0, k * 8.0) * (1.0 - k) * (1.0 - k) * 0.9      # quick in, long fade out
+		smoke_mm.set_instance_color(n, Color(g, g * 0.97, g * 0.92, a)); n += 1; keep.append(s)
 	smoke = keep; smoke_mm.visible_instance_count = n
 	for i in lights.size():
 		if light_t[i] > 0.0:

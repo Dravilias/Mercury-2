@@ -88,7 +88,7 @@ func _ready() -> void:
 	allies.setup(map.grid, Defs.ALLY_PLATOONS); allies.combat = combat; combat.allies = allies
 	civilians = Company.new(); civilians.allied = true; world.add_child(civilians)
 	civilians.setup(map.grid, []); civilians.combat = combat; combat.civilians = civilians
-	hud = Hud.new(); add_child(hud); hud.setup(company, rig)
+	hud = Hud.new(); add_child(hud); hud.combat = combat; hud.view = view; hud.setup(company, rig)
 	combat.message.connect(hud.say)
 	if Game.args.has("test"): combat.message.connect(func(t): print("  [%5.1f] %s" % [sim_time, t]))
 	timescale = float(Game.args.get("timescale", "1"))

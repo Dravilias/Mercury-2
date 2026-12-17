@@ -17,6 +17,9 @@ var hints: Label
 var hints_t := 6.0
 var hints_pinned := false
 var refresh_t := 0.0
+var combat: Combat               # set by main: alien squads for the far-zoom markers
+var view: SubViewport            # the low-res 3D view (markers are placed through its camera)
+var markers: Control
 
 const BG := Color(0.05, 0.06, 0.05, 0.86)
 const FG := Color("#eef0e6")
@@ -58,9 +61,54 @@ func setup(c: Company, r: CameraRig) -> void:
 	hints.offset_left = -HINT_W - 12.0; hints.offset_right = -12.0; hints.offset_top = 10.0; hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_backing(hints, 0.9, 12); _backing(msg, 0.8, 10)
 	msg.visible = false
+	# far-zoom markers: our platoons (blue, numbered) and alien squads (red), under every other HUD element
+	markers = Control.new(); markers.set_anchors_preset(Control.PRESET_FULL_RECT); markers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	markers.draw.connect(_draw_markers); add_child(markers); move_child(markers, 0)
 	company.selection_changed.connect(_refresh)
 	company.message.connect(say)
 	_refresh()
+
+const OURS := Color("#4aa8ff")
+const THEIRS := Color("#ff4a3a")
+
+## once units are specks (zoomed out), a badge over each platoon and a diamond over each alien squad
+func _draw_markers() -> void:
+	if rig == null or rig.cam == null or view == null: return
+	var a := clampf((rig.dist - 170.0) / 80.0, 0.0, 1.0)
+	if a <= 0.0: return
+	var k := markers.size / Vector2(view.size)
+	var font := ThemeDB.fallback_font
+	for i in company.platoons.size():
+		var p := company.platoons[i]
+		if p.status != "landed": continue
+		var alive := p.alive_units()
+		if alive.is_empty(): continue
+		var c := Vector3.ZERO
+		for u in alive: c += u.position
+		c /= alive.size()
+		if rig.cam.is_position_behind(c): continue
+		var sp := rig.cam.unproject_position(c + Vector3(0, 4, 0)) * k
+		var sel := false
+		for u in alive: if company.selected.has(u): sel = true; break
+		markers.draw_circle(sp, 11.0, Color(0.03, 0.05, 0.08, 0.85 * a))
+		markers.draw_arc(sp, 11.0, 0.0, TAU, 20, Color(SEL if sel else OURS, a), 2.5)
+		var t := str(i + 1); var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		markers.draw_string(font, sp + Vector2(-w / 2.0, 5.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, a))
+	if combat:
+		for sq in combat.squads:
+			var c := Vector3.ZERO; var n := 0
+			for m in sq.members: if is_instance_valid(m) and m.alive: c += m.position; n += 1
+			if n == 0: continue
+			c /= n
+			if rig.cam.is_position_behind(c): continue
+			var sp := rig.cam.unproject_position(c + Vector3(0, 4, 0)) * k
+			var d := 8.0
+			markers.draw_colored_polygon(PackedVector2Array([sp + Vector2(0, -d), sp + Vector2(d, 0), sp + Vector2(0, d), sp + Vector2(-d, 0)]), Color(THEIRS, 0.9 * a))
+		for e in combat.enemies:     # walkers and spires on their own: a bigger red mark
+			if not (e.type in ["walker", "spire"]) or not e.alive or rig.cam.is_position_behind(e.position): continue
+			var sp := rig.cam.unproject_position(e.position + Vector3(0, 8, 0)) * k
+			markers.draw_rect(Rect2(sp - Vector2(7, 7), Vector2(14, 14)), Color(THEIRS, 0.9 * a))
+			markers.draw_rect(Rect2(sp - Vector2(7, 7), Vector2(14, 14)), Color(0, 0, 0, 0.8 * a), false, 1.5)
 
 func _style(b: Button) -> void:
 	for st in ["normal", "hover", "pressed"]:
@@ -132,6 +180,7 @@ func _process(dt: float) -> void:
 	hints.modulate.a = 1.0 if hints_pinned else clampf(hints_t / 0.6, 0.0, 1.0)
 	refresh_t -= dt
 	if refresh_t <= 0.0: refresh_t = 0.25; _refresh()
+	markers.queue_redraw()
 
 func _set_hints(t: String) -> void:
 	if hints.text != t: hints.text = t + "\nF1: keep this shown"; hints_t = 6.0

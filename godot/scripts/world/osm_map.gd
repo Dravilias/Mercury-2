@@ -91,7 +91,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	var rect := Rect2(r[0], r[1], r[2] - r[0], r[3] - r[1])
 
 	# water everywhere, then the land
-	var sea := StandardMaterial3D.new(); sea.albedo_color = Color("#3d6672"); sea.roughness = 0.35; sea.metallic = 0.05
+	var sea := ShaderMaterial.new(); sea.shader = load("res://shaders/water.gdshader")
 	B.ground(14000, 14000, sea, 0, 0, -0.6)
 	var ground := SurfaceTool.new(); ground.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for L in D.land:
@@ -110,6 +110,28 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 			var A := Vector3(a.x, 0.05, a.y); var Bv := Vector3(b.x, 0.05, b.y)
 			_tri(wall, A, Bv, Bv + Vector3(0, -1.5, 0), out, Color.WHITE); _tri(wall, A, Bv + Vector3(0, -1.5, 0), A + Vector3(0, -1.5, 0), out, Color.WHITE)
 	_add(root, wall, Paint.flat("#7d7a72"), false)
+	# a railing along the waterfront where the camera goes: posts every 3 m and two rails
+	var rail := Paint.flat("#3c4044", 0.5)
+	var landings: Array[Vector2] = []      # no railing where boats and amtracs come ashore (the map's mission points)
+	StreetDetails._points(def, landings)
+	for L in D.land:
+		var p := poly(L)
+		for i in p.size():
+			var a := p[i]; var b := p[(i + 1) % p.size()]
+			if not (rect.grow(60.0).has_point(a) or rect.grow(60.0).has_point(b)): continue
+			var e := b - a; var len := e.length()
+			if len < 1.0: continue
+			var d := e / len; var inset := Vector2(-d.y, d.x) * 0.5      # half a meter in from the edge (land side)
+			var mid := a.lerp(b, 0.5) + inset; var yaw := atan2(-d.y, d.x)
+			var t := 0.0
+			var near_landing := false
+			for lp in landings: if Geometry2D.get_closest_point_to_segment(lp, a, b).distance_to(lp) < 45.0: near_landing = true; break
+			if near_landing: continue
+			for h in [0.55, 1.05]: B.box(Vector3(len, 0.07, 0.07), rail, Vector3(mid.x, h, mid.y), yaw)
+			while t < len:
+				var q := a + d * t + inset
+				B.box(Vector3(0.08, 1.1, 0.08), rail, Vector3(q.x, 0.55, q.y))
+				t += 3.0
 
 	# parks, with trees (dense inside the playable region, sparse outside)
 	var grass := SurfaceTool.new(); grass.begin(Mesh.PRIMITIVE_TRIANGLES)

@@ -62,6 +62,19 @@ func _crash() -> void:
 	bh.rotation = Vector3(0.35, bh.rotation.y, 0.2)
 	map.grid.solid(SITE.x - 4, SITE.z - 4, SITE.x + 4, SITE.z + 4, 4.0)
 	_burn(bh)
+	# the crash site reads without the objective text: a gouge torn along the approach, rotor blades and panels
+	# thrown ahead of it, and a column of smoke that stands over the park
+	var dir := Vector3(60, 0, -40).normalized()          # the last leg of its path, from SITE + (-60, 45, 40)
+	for k in 6: fx.scorch(SITE.x - dir.x * k * 4.0, SITE.z - dir.z * k * 4.0, 5.0 - k * 0.5, Color("#2a1f16"))
+	var dark := Paint.flat("#1e2022", 0.6); var olive := Models.burnt(Paint.flat("#4a4e3a", 0.8))
+	for k in 9:
+		var p := SITE + dir * randf_range(4, 22) + Vector3(randf_range(-9, 9), 0, randf_range(-9, 9))
+		var mi := MeshInstance3D.new(); var bm := BoxMesh.new()
+		bm.size = Vector3(randf_range(3.5, 7.0), 0.08, 0.5) if k < 4 else Vector3(randf_range(0.8, 2.2), randf_range(0.1, 0.6), randf_range(0.8, 1.8))
+		mi.mesh = bm; mi.material_override = dark if k < 4 else olive
+		mi.position = Vector3(p.x, 0.15, p.z); mi.rotation = Vector3(randf_range(-0.2, 0.2), randf() * TAU, randf_range(-0.2, 0.2))
+		world.add_child(mi)
+	smoke_cols.append(SITE)
 	crew = Platoon.new(CREW_DEF); crew.hold = true; allies.platoons.append(crew)
 	allies.deploy(crew, spot(SITE + Vector3(8, 0, 8)), R.face)
 	for i in [1, 3]: crew.units[i].go_down()

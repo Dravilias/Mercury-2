@@ -50,6 +50,11 @@ static func _fix_materials(name: String, probe: Node) -> void:
 				m.albedo_color = Color.BLACK; m.emission_enabled = true; m.emission = GLOW; m.emission_energy_multiplier = 4.0
 			elif m.metallic > 0.5 and not alien:
 				m.metallic = 0.4
+			if name.begins_with("civ_") and name != "civ_ferry":   # city cars: muted, dusty paint, so the military vehicles stand out
+				var c := m.albedo_color
+				var grey := c.r * 0.3 + c.g * 0.59 + c.b * 0.11
+				m.albedo_color = Color(lerpf(c.r, grey, 0.45), lerpf(c.g, grey, 0.45), lerpf(c.b, grey, 0.45), c.a).darkened(0.1)
+				m.roughness = maxf(m.roughness, 0.7)
 			if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and not m.resource_name.to_lower().contains("glass"):
 				m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	probe.free()

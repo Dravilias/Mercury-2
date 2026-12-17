@@ -190,6 +190,20 @@ static func open_ground(D: Dictionary, def: Dictionary, B: SceneryBuilder, grid:
 			var yaw := rng.randf() * PI
 			var basis := Basis(Vector3.UP, yaw)
 			var roll := rng.randf()
+			var coast := false
+			for o in [Vector2(30, 0), Vector2(-30, 0), Vector2(0, 30), Vector2(0, -30)]:
+				var k := grid.gi(q.x + o.x, q.y + o.y)
+				if k >= 0 and grid.land[k] == 0: coast = true; break
+			if def.get("industrial", false) and coast:     # a container yard: stacks of two or three, in rows
+				var cols := ["#8a3a2a", "#2a4a6a", "#5a6a3a", "#a8822a", "#6a6a6a", "#3a5a5a", "#7a2a3a"]
+				for row in 3:
+					for k in 2:
+						var c := Vector3(q.x, 0, q.y) + basis * Vector3(-3.2 + k * 6.6, 0, -3.0 + row * 2.6)
+						for lvl in range(1, rng.randi_range(1, 3)):        # up to two more on top
+							B.box(Vector3(6.1, 2.55, 2.44), Paint.flat(cols[rng.randi() % cols.size()], 0.8), c + Vector3(0, 1.28 + lvl * 2.6, 0), yaw)
+						B.box(Vector3(6.1, 2.55, 2.44), Paint.flat(cols[rng.randi() % cols.size()], 0.8), c + Vector3(0, 1.28, 0), yaw)
+				grid.solid(q.x - 7.0, q.y - 7.0, q.x + 7.0, q.y + 7.0, 8.0)
+				continue
 			if roll < 0.45:     # parking row: asphalt pad, stall lines, 2-4 cars (some burnt)
 				B.add_mesh(_plane(Vector2(15.0, 11.0)), Transform3D(basis, Vector3(q.x, 0.035, q.y)), asphalt)
 				for k in 6:

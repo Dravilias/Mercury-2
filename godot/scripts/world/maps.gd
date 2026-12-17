@@ -12,6 +12,7 @@ const BATTERY := {
 	"name": "The Battery", "osm": "res://maps/lower_manhattan.json", "seed": 11,
 	"region": [-780.0, 200.0, -40.0, 880.0],            # x0, z0, x1, z1: where units can go
 	"fob": {"x": -450.0, "z": 540.0, "r": 60.0},          # the beachhead: Battery Park
+	"beach": [-620.0, 600.0], "ferry_slip": [-365.0, 860.0],   # where the amtracs and the ferry come ashore (kept clear of railings and props)
 	"fleet": {"carrier": [60.0, 1250.0, 0.25], "ddg": [-200.0, 1020.0, 0.35], "ferry": [-365.0, 868.0, PI / 2.0], "lhd": [-860.0, 830.0, 0.9]},
 }
 
@@ -74,6 +75,7 @@ const JERSEY := {
 ## up at the community center; boats come into the basin.
 const RED_HOOK := {
 	"name": "Red Hook", "osm": "res://maps/red_hook.json", "seed": 22,
+	"industrial": true,                                   # container yards and cranes along the waterfront
 	"region": [-560.0, -600.0, 300.0, 200.0],
 	"fob": {"x": 0.0, "z": -150.0, "r": 40.0},
 	"fleet": {"carrier": [-1400.0, -1500.0, 0.6], "ddg": [-900.0, -650.0, 0.4], "ferry": [-260.0, -440.0, 0.0]},
