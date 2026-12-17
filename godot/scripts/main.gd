@@ -29,13 +29,13 @@ var prof := [0, 0, 0, 0]
 ## cool sky fill in the shadows, a warm or cool haze on the horizon. The camera mostly looks east-north-east, so the
 ## sun comes from the south and the side: faces are lit, shadows fall across the view.
 const LIGHTS := {
-	"morning": {"sun": "#fff0d8", "sun_energy": 1.4, "sky": "#a9c2de", "ground": "#5e5640", "ambient": 0.2, "bg": "#c9cfd2",
+	"morning": {"sun": "#ffecc8", "sun_energy": 1.8, "sky": "#9ab8e0", "ground": "#5e5640", "ambient": 0.25, "bg": "#cfd6da",
 		"sun_from": Vector3(50, 42, 60), "exposure": 0.76, "fog": [300.0, 2400.0]},
-	"golden": {"sun": "#ffd6a0", "sun_energy": 1.55, "sky": "#9fb4cf", "ground": "#5e5640", "ambient": 0.19, "bg": "#d6c2a4",
+	"golden": {"sun": "#ffd09a", "sun_energy": 1.9, "sky": "#8fb0d8", "ground": "#5e5640", "ambient": 0.24, "bg": "#d9cbb4",
 		"sun_from": Vector3(-30, 40, 70), "exposure": 0.78, "fog": [280.0, 2200.0]},
-	"dusk": {"sun": "#ffb47e", "sun_energy": 1.5, "sky": "#8a98b8", "ground": "#4a4036", "ambient": 0.3, "bg": "#c4a090",
+	"dusk": {"sun": "#ffb070", "sun_energy": 1.75, "sky": "#8a9cc4", "ground": "#4a4036", "ambient": 0.3, "bg": "#d0a890",
 		"sun_from": Vector3(-80, 38, 35), "exposure": 0.92, "fog": [250.0, 2000.0]},
-	"haze": {"sun": "#ffe6c0", "sun_energy": 1.25, "sky": "#b5c0c8", "ground": "#5e5640", "ambient": 0.24, "bg": "#bdb5a8",
+	"haze": {"sun": "#ffe2b8", "sun_energy": 1.6, "sky": "#a8bccc", "ground": "#5e5640", "ambient": 0.27, "bg": "#c9c2b4",
 		"sun_from": Vector3(-40, 52, 50), "exposure": 0.78, "fog": [220.0, 1900.0]},
 }
 var LIGHT: Dictionary = LIGHTS.golden
@@ -220,7 +220,7 @@ func _setup_light() -> void:
 	# soft contact shading
 	env.ssao_radius = 1.4; env.ssao_intensity = 1.8; env.ssao_power = 1.4; env.ssao_detail = 0.4; env.ssao_light_affect = 0.15
 	# grade: a little less saturation, a little more contrast (warm light and cool sky fill do the rest)
-	env.adjustment_enabled = true; env.adjustment_saturation = 0.88; env.adjustment_contrast = 1.06
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.12
 	var we := WorldEnvironment.new(); we.environment = env; world.add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.light_color = Color(LIGHT.sun); sun.light_energy = LIGHT.sun_energy

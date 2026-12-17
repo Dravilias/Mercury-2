@@ -2,7 +2,7 @@
 extends Node
 
 var settings := {
-	"px": 3.0,          # one rendered pixel = px screen pixels: 3 = the 3D scene at a third of the screen (F10: 1 to 4)
+	"px": 2.0,          # one rendered pixel = px screen pixels: 2 = the 3D scene at half the screen (F10: 1 to 4)
 	"edges": true,      # a subtle darker line on silhouettes in the low-res image
 	"shadows": true,
 	"glow": true,       # bloom around bright things: alien lights, explosions, the tether

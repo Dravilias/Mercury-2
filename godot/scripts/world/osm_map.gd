@@ -233,15 +233,26 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	_add(root, piers, Paint.ground("concrete", 8.0), true)
 
 	# parked and burnt-out cars along the streets of the region
+	# lines of cars along the curbs, like a city abandoned mid-day: both curbs on wide streets, one on narrow ones
+	# (so armor still gets through), gaps here and there; a quarter of them burnt out, some still burning
 	car_spots.shuffle()
-	for c in car_spots.slice(0, 180):
+	var parked := 0
+	for c in car_spots:
+		if parked >= 700: break
 		var a: Vector2 = c[0]; var b: Vector2 = c[1]; var w: float = c[2]
-		var d := (b - a).normalized(); var side := 1.0 if rng.randf() < 0.5 else -1.0
-		var q := a.lerp(b, rng.randf_range(0.2, 0.8)) + Vector2(-d.y, d.x) * side * (w / 2.0 - 1.4)
-		if grid.walkable(q.x, q.y):
-			var wreck := rng.randf() < 0.3
-			B.car(Maps.CIVS[rng.randi() % 6], q.x, q.y, atan2(-d.y, d.x) + (PI if side < 0 else 0.0), wreck)
-			if wreck and rng.randf() < 0.4: fires.append(Vector3(q.x, 0.5, q.y))      # some wrecks still burn
+		var L := a.distance_to(b); var d := (b - a) / L; var perp := Vector2(-d.y, d.x)
+		var sides := [1.0, -1.0] if w >= 12.0 else [1.0 if rng.randf() < 0.5 else -1.0]
+		for side in sides:
+			var t := rng.randf_range(5.0, 9.0)
+			while t < L - 5.0 and parked < 700:
+				if rng.randf() < 0.62:
+					var q := a + d * t + perp * float(side) * (w / 2.0 - 1.3)
+					if grid.walkable(q.x, q.y):
+						var wreck := rng.randf() < 0.25
+						B.car(Maps.CIVS[rng.randi() % Maps.CIVS.size()], q.x, q.y, atan2(-d.y, d.x) + (PI if side < 0 else 0.0) + rng.randf_range(-0.05, 0.05), wreck)
+						parked += 1
+						if wreck and rng.randf() < 0.12: fires.append(Vector3(q.x, 0.5, q.y))      # some wrecks still burn
+				t += rng.randf_range(5.8, 7.0)
 	StreetDetails.build(D, B, grid, rect, rng)
 	var filled := 0 if Game.args.has("noprops") else StreetDetails.open_ground(D, def, B, grid, rect, rng)      # --noprops: without them (tests)
 	if def.has("ferry_slip") and def.fleet.has("ferry"): _ferry_slip(B, def)

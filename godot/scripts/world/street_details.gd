@@ -93,6 +93,23 @@ static func build(D: Dictionary, B: SceneryBuilder, grid: NavGrid, rect: Rect2, 
 					elif roll < 0.82: B.box(Vector3(0.5, 1.0, 0.45), [red, yellow, blue][rng.randi() % 3], Vector3(q2.x, 0.5, q2.y), atan2(-d.y, d.x))   # newspaper box
 			t += rng.randf_range(24.0, 32.0); side = -side
 
+	# street trees in rows along both sidewalks (NYC plants them every few car lengths), in pits, not on corners
+	var pit := Paint.flat("#4a3d2e", 1.0)
+	var trees := 0
+	for s in segs:
+		var a: Vector2 = s[0]; var b: Vector2 = s[1]; var w: float = s[2]
+		if not rect.has_point(a) or trees >= 900: continue
+		var L := a.distance_to(b); var d := (b - a) / L; var perp := Vector2(-d.y, d.x)
+		for side in [1.0, -1.0]:
+			var t := rng.randf_range(3.0, 8.0)
+			while t < L - 3.0 and trees < 900:
+				var q: Vector2 = a + d * t + perp * float(side) * (w / 2.0 + 1.7)
+				if rng.randf() < 0.8 and not near_cross.call(q, 10.0) and grid.walkable(q.x, q.y) and grid.walkable(q.x + perp.x * float(side) * 1.5, q.y + perp.y * float(side) * 1.5):
+					B.box(Vector3(1.3, 0.04, 1.3), pit, Vector3(q.x, 0.07, q.y), atan2(-d.y, d.x))
+					B.oak(q.x, q.y, rng.randf_range(1.7, 2.4))
+					trees += 1
+				t += rng.randf_range(9.0, 13.0)
+
 	# the road surface itself: manholes, patched asphalt, cracks (decals just above the road, never blocking)
 	var patch_dark := Paint.flat("#34373a", 0.95); var patch_light := Paint.flat("#5a5c5c", 0.95)
 	var crack := Paint.flat("#232527", 1.0); var iron := Paint.flat("#2a2826", 0.6)
