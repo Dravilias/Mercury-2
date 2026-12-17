@@ -33,8 +33,8 @@ const LIGHTS := {
 		"sun_from": Vector3(50, 42, 60), "exposure": 0.76, "fog": [300.0, 2400.0]},
 	"golden": {"sun": "#ffd6a0", "sun_energy": 1.55, "sky": "#9fb4cf", "ground": "#5e5640", "ambient": 0.19, "bg": "#d6c2a4",
 		"sun_from": Vector3(-30, 40, 70), "exposure": 0.78, "fog": [280.0, 2200.0]},
-	"dusk": {"sun": "#ff9858", "sun_energy": 1.3, "sky": "#6f7fa0", "ground": "#4a4036", "ambient": 0.2, "bg": "#c48a6a",
-		"sun_from": Vector3(-80, 32, 35), "exposure": 0.86, "fog": [250.0, 2000.0]},
+	"dusk": {"sun": "#ffb47e", "sun_energy": 1.5, "sky": "#8a98b8", "ground": "#4a4036", "ambient": 0.3, "bg": "#c4a090",
+		"sun_from": Vector3(-80, 38, 35), "exposure": 0.92, "fog": [250.0, 2000.0]},
 	"haze": {"sun": "#ffe6c0", "sun_energy": 1.25, "sky": "#b5c0c8", "ground": "#5e5640", "ambient": 0.24, "bg": "#bdb5a8",
 		"sun_from": Vector3(-40, 52, 50), "exposure": 0.78, "fog": [220.0, 1900.0]},
 }
@@ -227,6 +227,7 @@ func _setup_light() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 420.0
 	sun.shadow_blur = 1.5
+	sun.shadow_bias = 0.15; sun.shadow_normal_bias = 2.5     # the low sun stripes the ground (acne) without these
 	sun.shadow_opacity = 0.88          # shadows never go pure black (sky light still reaches them)
 	world.add_child(sun)
 	sun.look_at_from_position(LIGHT.sun_from, Vector3.ZERO, Vector3.UP)

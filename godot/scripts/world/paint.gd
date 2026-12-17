@@ -42,7 +42,9 @@ static func texture(name: String) -> Texture2D:
 		"asphalt": img = _noise_image(128, "#46494d", 0.08, 900, 2)
 		"sidewalk":
 			img = _noise_image(64, "#98948a", 0.06, 200, 2)
-			for x in [0, 16, 32, 48]: img.fill_rect(Rect2i(x, 0, 1, 64), Color(0, 0, 0, 0.18))
+			for x in [0, 16, 32, 48]:     # square slabs: seams both ways, faint (one-way seams read as stripes)
+				for t in 64:
+					img.set_pixel(x, t, img.get_pixel(x, t).darkened(0.1)); img.set_pixel(t, x, img.get_pixel(t, x).darkened(0.1))
 		"lot": img = _noise_image(128, "#a89a7a", 0.10, 600, 3)
 		"concrete":   # plazas and paved lots: darker than before (the bright grey flattened every wide shot), stained
 			img = _noise_image(128, "#86857f", 0.07, 500, 2)
