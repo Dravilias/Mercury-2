@@ -239,6 +239,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 		if grid.walkable(q.x, q.y): B.car(Maps.CIVS[rng.randi() % 6], q.x, q.y, atan2(-d.y, d.x) + (PI if side < 0 else 0.0), rng.randf() < 0.3)
 	StreetDetails.build(D, B, grid, rect, rng)
 	var filled := StreetDetails.open_ground(D, def, B, grid, rect, rng)
+	if def.has("ferry_slip") and def.fleet.has("ferry"): _ferry_slip(B, def)
 	B.commit()
 	grid.build_wide()
 
@@ -363,6 +364,31 @@ static func _roof_stuff(B: SceneryBuilder, p: PackedVector2Array, bb: Rect2, are
 	elif area > 150.0 and rng.randf() < 0.6:   # stair bulkhead
 		var q: Vector2 = spot.call(2.0)
 		if q.x != INF: B.box(Vector3(3.0, 2.8, 3.0), Paint.flat("#7a6e62", 0.9), Vector3(q.x, h + 1.4, q.y))
+
+## a ferry slip where the ferry docks: two finger piers on pilings reaching toward the boat, a canopy over the landing
+## with a sign board, bollards along the edge, so the terminal reads as one without the objective text
+static func _ferry_slip(B: SceneryBuilder, def: Dictionary) -> void:
+	var s := Vector2(def.ferry_slip[0], def.ferry_slip[1]); var f := Vector2(def.fleet.ferry[0], def.fleet.ferry[1])
+	var d := (f - s).normalized() if f.distance_to(s) > 1.0 else Vector2(0, 1)
+	var side := Vector2(-d.y, d.x); var yaw := atan2(-d.y, d.x)
+	var deck := Paint.flat("#7a6a56", 0.9); var pile := Paint.flat("#3e3630", 0.9); var steel := Paint.flat("#2e3a4a", 0.6)
+	for k in [-1.0, 1.0]:
+		var c: Vector2 = s + d * 18.0 + side * float(k) * 10.0
+		B.box(Vector3(34.0, 0.5, 3.0), deck, Vector3(c.x, 0.45, c.y), yaw)
+		for t in range(-16, 17, 4):
+			var q: Vector2 = c + d * float(t) + side * float(k) * 1.6
+			B.box(Vector3(0.5, 3.2, 0.5), pile, Vector3(q.x, -0.6, q.y))
+	var h := s - d * 4.0                                    # the canopy over the landing, on land
+	for o in [Vector2(-7, -5), Vector2(7, -5), Vector2(-7, 5), Vector2(7, 5)]:
+		var q: Vector2 = h + d * float(o.x) + side * float(o.y)
+		B.box(Vector3(0.35, 6.0, 0.35), steel, Vector3(q.x, 3.0, q.y))
+	B.box(Vector3(17.0, 0.4, 13.0), steel, Vector3(h.x, 6.2, h.y), yaw)
+	var sign := h + d * 6.6
+	B.box(Vector3(0.2, 1.4, 9.0), Paint.flat("#1f4f8a", 0.5), Vector3(sign.x, 7.2, sign.y), yaw)
+	B.box(Vector3(0.22, 0.25, 8.4), Paint.flat("#e8e6de", 0.6), Vector3(sign.x, 7.35, sign.y), yaw)
+	for t in range(-12, 13, 4):
+		var q := s + side * float(t) + d * 0.8
+		B.box(Vector3(0.45, 0.7, 0.45), pile, Vector3(q.x, 0.35, q.y))
 
 ## buildings between the camera and focus turn see-through within radius r (0: off)
 static func see_through_at(cam: Vector3, focus: Vector3, r: float) -> void:

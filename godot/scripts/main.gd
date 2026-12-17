@@ -105,6 +105,12 @@ func _ready() -> void:
 		rig.target = Vector3(c[0].to_float(), 0, c[1].to_float()); rig.dist = c[2].to_float(); rig.dist_t = rig.dist
 		if c.size() > 3: rig.az = c[3].to_float()
 		if c.size() > 4: rig.el = c[4].to_float()
+	# watchdog: test and screenshot runs always close, even if a mission never reaches its last shot
+	# (--quit_s=<real seconds>; default 360 s for windowed shot runs, none for plain play)
+	var limit := float(Game.args.get("quit_s", "360" if (Game.args.has("shot") or Game.args.has("shots")) else "0"))
+	if limit > 0.0:
+		get_tree().create_timer(limit, true, false, true).timeout.connect(func():
+			print("WATCHDOG: quitting after %d s" % int(limit)); get_tree().quit())
 	if Game.args.has("test"): _run_test(Game.args.test)
 	elif Game.args.has("shot"): _screenshot_after(int(Game.args.get("frames", "20")), Game.args.shot)
 

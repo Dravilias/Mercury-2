@@ -11,7 +11,9 @@ mkdir -p "$OUT"
 run() { # name, args...
 	name=$1; shift
 	case "$name" in *"$ONLY"*) ;; *) return ;; esac
-	"$GODOT" --path godot --audio-driver Dummy --resolution 1280x720 "$@" 2>&1 | grep -E "SHOT|ERROR|SCRIPT ERROR" | head -20
+	# the game quits itself (watchdog --quit_s); timeout and taskkill make sure no window is ever left behind
+	timeout 420 "$GODOT" --path godot --audio-driver Dummy --resolution 1280x720 "$@" -- --quit_s=400 2>&1 | grep -E "SHOT|ERROR|SCRIPT ERROR|WATCHDOG" | head -20
+	taskkill //F //IM Godot_v4.8-stable_win64_console.exe >/dev/null 2>&1
 }
 # map views without a mission: wide (high) and street level (low), x,z,dist,az,el
 for m in battery:-450,540 fidi:-200,60 seaport:470,100 jersey:100,0 red_hook:-150,-200 civic:250,-600 mothership:640,-650; do
