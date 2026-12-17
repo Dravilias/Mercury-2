@@ -238,7 +238,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 		var q := a.lerp(b, rng.randf_range(0.2, 0.8)) + Vector2(-d.y, d.x) * side * (w / 2.0 - 1.4)
 		if grid.walkable(q.x, q.y): B.car(Maps.CIVS[rng.randi() % 6], q.x, q.y, atan2(-d.y, d.x) + (PI if side < 0 else 0.0), rng.randf() < 0.3)
 	StreetDetails.build(D, B, grid, rect, rng)
-	var filled := StreetDetails.open_ground(D, def, B, grid, rect, rng)
+	var filled := 0 if Game.args.has("noprops") else StreetDetails.open_ground(D, def, B, grid, rect, rng)      # --noprops: without them (tests)
 	if def.has("ferry_slip") and def.fleet.has("ferry"): _ferry_slip(B, def)
 	B.commit()
 	grid.build_wide()

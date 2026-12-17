@@ -181,6 +181,11 @@ static func open_ground(D: Dictionary, def: Dictionary, B: SceneryBuilder, grid:
 			if near_building: continue
 			var clear := true
 			for p in keep_clear: if p.distance_to(q) < 60.0: clear = false; break
+			# and nothing on the way: a 45 m corridor from the beachhead to every point stays open for the company
+			if clear and def.has("fob"):
+				var fob := Vector2(float(def.fob.x), float(def.fob.z))
+				for p in keep_clear:
+					if Geometry2D.get_closest_point_to_segment(q, fob, p).distance_to(q) < 45.0: clear = false; break
 			if not clear or not road_clear.call(q, 5.0): continue
 			var in_park := false
 			for pk in D.parks:
