@@ -110,7 +110,7 @@ void fragment() {
 	float glass_share = (fam == 2) ? 0.7 : clamp(ww * wh / (sp * fh), 0.0, 0.6);
 	vec3 avg = mix(mix(wall, trim, 0.15), glass * 0.9, glass_share);
 	if (wy < gf) avg = mix(wall, shop_glass, 0.5);
-	float farf = smoothstep(0.18, 0.45, fw / min(sp, fh) * 2.0);
+	float farf = smoothstep(0.5, 0.95, fw / min(sp, fh));      // only once a window is under ~2 pixels
 	c = mix(c, avg * (0.92 + 0.12 * seed), farf);
 
 	// darker where the wall meets the street

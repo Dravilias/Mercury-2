@@ -140,7 +140,7 @@ func _process(dt: float) -> void:
 	var t2 := Time.get_ticks_usec()
 	if mission: mission.tick(step)
 	# buildings in front of what the camera looks at turn see-through (wider when zoomed out)
-	OsmMap.see_through_at(rig.cam.global_position if rig.cam else rig.global_position, rig.target + Vector3(0, 2, 0), 0.0 if campaign_screen else clampf(rig.dist * 0.22, 10.0, 45.0))
+	OsmMap.see_through_at(rig.cam.global_position if rig.cam else rig.global_position, rig.target + Vector3(0, 2, 0), 0.0 if (campaign_screen or rig.dist > 260.0) else clampf(rig.dist * 0.2, 10.0, 40.0))
 	combat.draw(step)
 	if Game.args.has("test"):
 		prof[0] += t1 - t0; prof[1] += t2 - t1; prof[2] += Time.get_ticks_usec() - t2; prof[3] += 1
@@ -449,13 +449,14 @@ func _run_test(name: String) -> void:
 				if i == 1: r.make_leader()
 				if i == 4: r.make_medic()
 				r.position = at + Vector3(0, 0, (i - 2.5) * 1.6); figs.append(r)
-			var civ := SoldierRig.new(); world.add_child(civ); civ.build("#8a5a3c", true, "#3a6a9a", "#2e2e33"); civ.position = at + Vector3(0, 0, 5.6); figs.append(civ)
+			for c in 2:      # two civilians in plain clothes (the same Millennium Dawn figure)
+				var civ := MdSoldier.new(); world.add_child(civ); civ.build("", true); civ.position = at + Vector3(0, 0, 5.6 + c * 1.6); figs.append(civ)
 			for k in 120:
 				for i in poses.size():
 					var p: Array = poses[i]
 					var rr = figs[i]; rr.lie = 1.0 if p[4] else 0.0
 					rr.animate(1.0 / 60.0, p[1], p[2], p[3], p[4])
-				(figs[6] as SoldierRig).animate(1.0 / 60.0, 1.5, false, false, false)
+				for c in 2: figs[6 + c].animate(1.0 / 60.0, 1.5 * c, false, false, false)
 				await get_tree().process_frame
 			for v in [["side", 0.35, 0.15, 15.0], ["front", 0.6, 0.2, 6.0], ["street", PI / 2.0 + 0.6, 0.35, 12.0], ["far", 0.8, 0.9, 45.0]]:
 				rig.target = at + Vector3(0, 0.9, 1.6 if v[0] == "front" else 0.0); rig.dist = v[3]; rig.dist_t = v[3]; rig.az = v[1]; rig.el = v[2]
@@ -501,7 +502,7 @@ func _battery_shots(base: String) -> void:
 func _civic_shots(base: String) -> void:
 	await get_tree().process_frame
 	var site: Vector3 = mission.SITE
-	var plan := [[12.0, site + Vector3(-30, 0, 30), 70.0, "crash"], [60.0, site + Vector3(0, 0, 60), 60.0, "push"], [190.0, site + Vector3(25, 0, 25), 45.0, "medevac"]]
+	var plan := [[30.0, site + Vector3(0, 0, 8), 55.0, "crash"], [60.0, site + Vector3(0, 0, 60), 60.0, "push"], [190.0, site + Vector3(25, 0, 25), 45.0, "medevac"]]
 	for p in plan:
 		await _until(p[0] - 0.5)
 		rig.target = p[1]; rig.dist = p[2]; rig.dist_t = p[2]

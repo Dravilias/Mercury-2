@@ -17,9 +17,9 @@ float hex_edge(vec2 p) {
 
 void fragment() {
 	float facing = abs(dot(NORMAL, VIEW));
-	float rim = pow(1.0 - facing, 2.2);
+	float rim = pow(1.0 - facing, 5.0);
 	float cells = smoothstep(0.40, 0.47, hex_edge(UV * vec2(48.0, 24.0) + vec2(TIME * 0.05, 0.0)));
 	float wave = 0.5 + 0.5 * sin(UV.y * 40.0 - TIME * 1.6);
-	float a = (0.025 + rim * 0.55 + cells * (0.05 + rim * 0.25) * wave) * strength;
-	ALBEDO = tint.rgb * a * 2.0;
+	float a = (0.004 + rim * 0.22 + cells * (0.012 + rim * 0.1) * wave) * strength;
+	ALBEDO = tint.rgb * a * 1.4;
 }

@@ -49,7 +49,7 @@ static func texture(name: String) -> Texture2D:
 			var rng2 := RandomNumberGenerator.new(); rng2.seed = 11
 			for i in 14:
 				var r := rng2.randi_range(6, 18)
-				img.blend_rect(_dot(r, Color(0.2, 0.19, 0.17, 0.12)), Rect2i(0, 0, r, r), Vector2i(rng2.randi_range(0, 127), rng2.randi_range(0, 127)))
+				img.blend_rect(_dot(r, Color(0.2, 0.19, 0.17, 0.045)), Rect2i(0, 0, r, r), Vector2i(rng2.randi_range(0, 127), rng2.randi_range(0, 127)))
 			for x in [0, 32, 64, 96]:
 				img.fill_rect(Rect2i(x, 0, 1, 128), Color(0.4, 0.4, 0.38)); img.fill_rect(Rect2i(0, x, 128, 1), Color(0.4, 0.4, 0.38))
 		"gravel": img = _noise_image(64, "#77736c", 0.16, 900, 1, 5)
