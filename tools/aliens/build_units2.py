@@ -60,6 +60,8 @@ def bake(objs, name, pivot):
 
 def export(fname, builder, groups, **kw):
     """groups: list of (part name, pivot, test(object) -> bool); the first match wins, the rest is Body."""
+    if os.environ.get("ONLY") and os.environ["ONLY"] != fname:      # ONLY=<name>: export just that one
+        return
     bpy.ops.wm.read_factory_settings(use_empty=True)
     kit2.init(bpy.context.scene)
     builder(**kw)
@@ -101,4 +103,5 @@ export("pod", kit2.drop_pod, [
     (f"Petal{i}", (1.3 * math.cos(i * math.pi / 2), 1.3 * math.sin(i * math.pi / 2), 0.6),
      (lambda i: lambda o: f"Tilt{i}" in ancestors(o) or o.name == f"Claw{i}")(i)) for i in range(4)]
     + [("Rubble", (0, 0, 0), lambda o: o.name.startswith("Rubble"))])
-export("mothership", kit2.mothership, [])
+export("mothership", kit2.mothership, [
+    (sec, (x, 0, 20), (lambda sec: lambda o: sec in ancestors(o))(sec)) for sec, x in (("Bow", 38), ("Mid", 0), ("Stern", -38))])

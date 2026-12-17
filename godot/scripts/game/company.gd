@@ -26,13 +26,6 @@ func setup(g: NavGrid, defs: Array = Defs.PLATOONS) -> void:
 		var p := Platoon.new(d); p.status = "reserve"; platoons.append(p)
 
 ## the whole company on the map at its start positions (tests, skirmish)
-func spawn(map_id: String, g: NavGrid) -> void:
-	setup(g)
-	var starts: Dictionary = Defs.STARTS[map_id]
-	for p in platoons:
-		var s: Array = starts[p.id]
-		deploy(p, Vector3(s[0], 0, s[1]), s[2])
-
 func platoon(id: String) -> Platoon:
 	for p in platoons: if p.id == id: return p
 	return null

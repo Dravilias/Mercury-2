@@ -1,4 +1,4 @@
-## Scenery builder in the look-test style: gable-roofed houses with fenced yards, low shops, palms and broadleaf trees,
+## Scenery builder in the look-test style: gable-roofed houses with fenced yards, low shops, broadleaf trees,
 ## lamps, power lines, parked or burnt-out cars. Static pieces are merged per material at the end (one draw call each).
 ## Builders register obstacles on the navigation grid.
 class_name SceneryBuilder
@@ -110,17 +110,6 @@ func shop(x: float, z: float, w: float, d: float, h: float, wall: String, top: S
 		box(Vector3(p[2], 1.8, p[3]), win, Vector3(p[0], 2.2, p[1]))
 		if h > 7.0: box(Vector3(p[2], 1.8, p[3]), win, Vector3(p[0], 5.6, p[1]))
 	grid.solid(x - w / 2.0, z - d / 2.0, x + w / 2.0, z + d / 2.0, h)
-
-func palm(x: float, z: float, h := 9.0) -> void:
-	var trunk := CylinderMesh.new(); trunk.top_radius = 0.22; trunk.bottom_radius = 0.32; trunk.height = h; trunk.radial_segments = 6
-	add_mesh(trunk, Transform3D(Basis(Vector3.FORWARD, r(-0.06, 0.06)), Vector3(x, h / 2.0, z)), Paint.flat("#7b6a50"))
-	for i in 11: # fronds: long thin leaves arching out and down
-		var a := float(i) / 11.0 * TAU + r(0, 0.25); var length := r(3.4, 4.3)
-		var leaf := BoxMesh.new(); leaf.size = Vector3(length, 0.05, 0.75)
-		var b := Basis(Vector3.UP, a) * Basis(Vector3.BACK, -r(0.35, 0.7))
-		add_mesh(leaf, Transform3D(b, Vector3(x, h - 0.2, z) + b * Vector3(length / 2.0, 0, 0)), Paint.flat("#3f5a2a" if i % 2 else "#4f6b31"))
-	var crown := SphereMesh.new(); crown.radius = 0.55; crown.height = 1.1; crown.radial_segments = 6; crown.rings = 3
-	add_mesh(crown, Transform3D(Basis(), Vector3(x, h - 0.1, z)), Paint.flat("#3f5a2a"))
 
 func oak(x: float, z: float, rad := 3.0) -> void:
 	var trunk := CylinderMesh.new(); trunk.top_radius = 0.3; trunk.bottom_radius = 0.42; trunk.height = 2.6; trunk.radial_segments = 6

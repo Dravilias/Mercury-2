@@ -70,8 +70,9 @@ static func _facade_mat(kind: String) -> StandardMaterial3D:
 			"tower": # curtain walls: long bands of glass
 				m.albedo_texture = _window_tex(Color(0.92, 0.93, 0.95), Color(0.36, 0.42, 0.5), 2, 7, 28, 19); m.uv1_scale = Vector3.ONE / 3.6
 				m.roughness = 0.5; m.metallic = 0.15
-			"roof":
-				m.uv1_triplanar = false
+			"roof":   # tar and gravel
+				m.albedo_texture = Paint.texture("gravel"); m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				m.uv1_scale = Vector3.ONE / 6.0
 		_mats[kind] = m
 	return _mats[kind]
 
@@ -151,33 +152,49 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	_add(root, paths, Paint.ground("sidewalk", 10.0), false)
 	_add(root, lines, Paint.flat("#e8c33a", 0.8), false)
 
-	# buildings at their real heights; the ones in the region are obstacles (and roofs for line of sight)
-	var walls_low := SurfaceTool.new(); walls_low.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var walls_tower := SurfaceTool.new(); walls_tower.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# buildings at their real heights, with a facade family each (brick walk-up, stone office, glass curtain wall, grid
+	# tower, warehouse); the ones in the region are obstacles (and roofs for line of sight)
+	var walls := SurfaceTool.new(); walls.begin(Mesh.PRIMITIVE_TRIANGLES); walls.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
 	var roofs := SurfaceTool.new(); roofs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var piers := SurfaceTool.new(); piers.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var near := rect.grow(500.0)
 	var n_in := 0
 	for bi in D.buildings.size():
 		var bd: Dictionary = D.buildings[bi]
 		var p := poly(bd.p)
+		if p.size() < 3: continue
 		var h: float = maxf(4.0, float(bd.h)); var mh: float = float(bd.get("mh", 0.0))
-		var tower := h >= 32.0
-		var col := Color(TOWER_COLS[bi % TOWER_COLS.size()] if tower else LOW_COLS[bi % LOW_COLS.size()])
-		var st := walls_tower if tower else walls_low
-		for i in p.size():
-			var a := p[i]; var b := p[(i + 1) % p.size()]
-			var e := b - a; if e.length() < 0.05: continue
-			var out := Vector3(e.y, 0, -e.x).normalized()
-			var A0 := Vector3(a.x, mh, a.y); var B0 := Vector3(b.x, mh, b.y); var A1 := Vector3(a.x, h, a.y); var B1 := Vector3(b.x, h, b.y)
-			_tri(st, A0, B0, B1, out, col); _tri(st, A0, B1, A1, out, col)
-		_flat(roofs, p, h, Color(ROOF_COLS[bi % ROOF_COLS.size()]))
 		var bb := Rect2(p[0], Vector2.ZERO)
 		for v in p: bb = bb.expand(v)
+		var c := bb.get_center()
+		var area := absf(_area(p))
+		# small pavilions inside parks are low (the data gives some of them tower heights)
+		if area < 1500.0 and h > 9.0 and _in_any(c, D.parks, true): h = 9.0
+		var fam := _family(h, area, rng)
+		var col := _family_color(fam, rng)
+		var seed := rng.randf()
+		var par := 0.0 if mh > 3.0 else (1.0 if h < 40.0 else 1.5)        # parapet above the roof
+		_walls(walls, p, mh, h, h + par, fam, seed, col)
+		if par > 0.0: _walls(walls, p, h, h, h + par, 5, seed, col.darkened(0.25), true)   # the parapet's inner face
+		_flat(roofs, p, h + (bi % 5) * 0.015, Color(ROOF_COLS[bi % ROOF_COLS.size()]).lerp(col, 0.15))   # small steps: no flicker where roofs overlap
+		# over the water (piers, ships at the museum piers): a deck under it instead of floating
+		if mh < 1.0 and not _in_any(c, D.land, false):
+			for q in Geometry2D.offset_polygon(p, 2.5):
+				_flat(piers, q, 0.25, Color.WHITE)
+				for i in q.size():
+					var a2 := q[i]; var b2 := q[(i + 1) % q.size()]
+					var e := b2 - a2; if e.length() < 0.05: continue
+					var out := Vector3(e.y, 0, -e.x).normalized()
+					_tri(piers, Vector3(a2.x, 0.25, a2.y), Vector3(b2.x, 0.25, b2.y), Vector3(b2.x, -2.0, b2.y), out, Color(0.7, 0.7, 0.7))
+					_tri(piers, Vector3(a2.x, 0.25, a2.y), Vector3(b2.x, -2.0, b2.y), Vector3(a2.x, -2.0, a2.y), out, Color(0.7, 0.7, 0.7))
+		if near.intersects(bb) and mh < 3.0: _roof_stuff(B, p, bb, area, h, fam, rng)
 		if rect.intersects(bb) and mh < 3.0:
 			n_in += 1
 			fill(grid, p, func(k): grid.block[k] = 1; grid.hgt[k] = maxf(grid.hgt[k], h))
-	_add(root, walls_low, _facade_mat("low"), true)
-	_add(root, walls_tower, _facade_mat("tower"), true)
+	var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/facade.gdshader")
+	_add(root, walls, fm, true)
 	_add(root, roofs, _facade_mat("roof"), true)
+	_add(root, piers, Paint.ground("concrete", 8.0), true)
 
 	# parked and burnt-out cars along the streets of the region
 	car_spots.shuffle()
@@ -201,6 +218,116 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 static func _quad(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2, y: float) -> void:
 	_tri(st, Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), Vector3.UP, Color.WHITE)
 	_tri(st, Vector3(a.x, y, a.y), Vector3(c.x, y, c.y), Vector3(d.x, y, d.y), Vector3.UP, Color.WHITE)
+
+const BRICK := ["#8e4a36", "#9c5a44", "#7a3f30", "#a8684e", "#6e4a3a", "#b07a5a", "#8a5a48"]
+const STONE := ["#c8b89a", "#b8a58e", "#cfc5b2", "#a89c8a", "#bfb3a0", "#d6cdb8", "#9a948a"]
+const GLASS := ["#6f7c86", "#5d6b75", "#8a949c", "#4f5d66", "#7d8a86", "#9aa2a6"]
+const GRID := ["#c9ccd0", "#a9b2bb", "#d6d2c8", "#8f9aa3", "#b8b0a2", "#c2c7cc"]
+const WAREHOUSE := ["#8a5a44", "#9a8a74", "#7d7468", "#a39a88", "#6e6a62"]
+
+## facade family by height and footprint: walk-ups are mostly brick, mid-rises stone or grid, towers glass, stone or grid
+static func _family(h: float, area: float, rng: RandomNumberGenerator) -> int:
+	var r := rng.randf()
+	if h < 20.0:
+		if area > 900.0 and h < 14.0 and r < 0.45: return 4
+		return 0 if r < 0.7 else 1
+	if h < 55.0: return 0 if r < 0.3 else (1 if r < 0.7 else 3)
+	return 1 if r < 0.25 else (2 if r < 0.65 else 3)
+
+static func _family_color(fam: int, rng: RandomNumberGenerator) -> Color:
+	var pal: Array = [BRICK, STONE, GLASS, GRID, WAREHOUSE][fam]
+	var c := Color(pal[rng.randi() % pal.size()])
+	var j := rng.randf_range(-0.06, 0.06)
+	return c.lightened(j) if j > 0.0 else c.darkened(-j)
+
+static func _area(p: PackedVector2Array) -> float:
+	var a := 0.0
+	for i in p.size(): a += p[i].x * p[(i + 1) % p.size()].y - p[(i + 1) % p.size()].x * p[i].y
+	return a * 0.5
+
+static func _in_any(c: Vector2, polys: Array, park: bool) -> bool:
+	for q in polys:
+		var pts: Array = q.p if park else q
+		if pts.size() >= 3 and Geometry2D.is_point_in_polygon(c, poly(pts)): return true
+	return false
+
+## the walls of one footprint from y0 to y1. Straight walls and curves made of short segments are "runs": u counts
+## meters along the run, so windows are laid out per run (centered, with margins at the corners) and never stretch.
+static func _walls(st: SurfaceTool, p: PackedVector2Array, y0: float, h: float, y1: float, fam: int, seed: float, col: Color, inward := false) -> void:
+	var n := p.size()
+	var sharp: Array[bool] = []
+	for i in n:
+		var d0 := (p[i] - p[(i - 1 + n) % n]).normalized(); var d1 := (p[(i + 1) % n] - p[i]).normalized()
+		sharp.append(absf(d0.angle_to(d1)) > 0.45)
+	var start := sharp.find(true)
+	if start < 0: start = 0
+	var runs: Array = []          # [[[edge index, u0], ...], run length]
+	var cur: Array = []; var u := 0.0
+	for k in n:
+		var i := (start + k) % n
+		if k > 0 and sharp[i]: runs.append([cur, u]); cur = []; u = 0.0
+		cur.append([i, u]); u += p[i].distance_to(p[(i + 1) % n])
+	runs.append([cur, u])
+	for run in runs:
+		var L: float = run[1]
+		for e in run[0]:
+			var i: int = e[0]; var u0: float = e[1]
+			var a := p[i]; var b := p[(i + 1) % n]
+			var len := a.distance_to(b)
+			if len < 0.05: continue
+			var out := Vector3(b.y - a.y, 0, -(b.x - a.x)).normalized() * (-1.0 if inward else 1.0)
+			var cu := Color(L, h, fam, seed)
+			var A0 := Vector3(a.x, y0, a.y); var B0 := Vector3(b.x, y0, b.y); var A1 := Vector3(a.x, y1, a.y); var B1 := Vector3(b.x, y1, b.y)
+			_vf(st, [A0, B0, B1], [u0, u0 + len, u0 + len], out, col, cu)
+			_vf(st, [A0, B1, A1], [u0, u0 + len, u0], out, col, cu)
+
+## one triangle of a facade: normal, wall color, meters along the run (UV.x) and the building's data (CUSTOM0)
+static func _vf(st: SurfaceTool, v: Array, us: Array, nrm: Vector3, col: Color, cu: Color) -> void:
+	var order := [0, 1, 2]
+	if ((v[1] as Vector3) - v[0]).cross((v[2] as Vector3) - v[0]).dot(nrm) > 0.0: order = [0, 2, 1]
+	for k in order:
+		st.set_normal(nrm); st.set_color(col); st.set_uv(Vector2(us[k], 0.0)); st.set_custom(0, cu); st.add_vertex(v[k])
+
+## what stands on a roof: air-conditioning boxes, a stair bulkhead, NYC's wooden water tanks on the walk-ups and
+## mid-rises, a mechanical floor and a mast on towers. Placed inside the footprint, merged with the scenery.
+static func _roof_stuff(B: SceneryBuilder, p: PackedVector2Array, bb: Rect2, area: float, h: float, fam: int, rng: RandomNumberGenerator) -> void:
+	if area < 80.0: return
+	var inside := func(x: float, z: float, r: float) -> bool:
+		for o in [Vector2(r, r), Vector2(-r, r), Vector2(r, -r), Vector2(-r, -r)]:
+			if not Geometry2D.is_point_in_polygon(Vector2(x, z) + o, p): return false
+		return true
+	var spot := func(r: float) -> Vector2:
+		for t in 12:
+			var q := Vector2(rng.randf_range(bb.position.x, bb.end.x), rng.randf_range(bb.position.y, bb.end.y))
+			if inside.call(q.x, q.y, r): return q
+		return Vector2.INF
+	var grey := Paint.flat("#8d8f8c", 0.8); var dark := Paint.flat("#5e605e", 0.8)
+	for k in clampi(int(area / 250.0), 1, 4):
+		var q: Vector2 = spot.call(2.5)
+		if q.x == INF: continue
+		var sz := Vector3(rng.randf_range(1.6, 4.0), rng.randf_range(1.0, 2.2), rng.randf_range(1.4, 3.0))
+		B.box(sz, grey if rng.randf() < 0.6 else dark, Vector3(q.x, h + sz.y / 2.0, q.y), rng.randf() * PI)
+	if fam in [0, 1, 3] and h >= 14.0 and h < 90.0 and rng.randf() < 0.4:   # water tank on legs, conical cap
+		var q: Vector2 = spot.call(3.0)
+		if q.x != INF:
+			var wood := Paint.flat("#6b5540", 0.9); var steel := Paint.flat("#3e3a36", 0.7)
+			for o in [Vector2(1.4, 1.4), Vector2(-1.4, 1.4), Vector2(1.4, -1.4), Vector2(-1.4, -1.4)]:
+				B.box(Vector3(0.25, 3.0, 0.25), steel, Vector3(q.x + o.x, h + 1.5, q.y + o.y))
+			var tank := CylinderMesh.new(); tank.top_radius = 2.1; tank.bottom_radius = 2.1; tank.height = 4.2; tank.radial_segments = 10
+			B.add_mesh(tank, Transform3D(Basis(), Vector3(q.x, h + 5.1, q.y)), wood)
+			var cap := CylinderMesh.new(); cap.top_radius = 0.1; cap.bottom_radius = 2.3; cap.height = 1.4; cap.radial_segments = 10
+			B.add_mesh(cap, Transform3D(Basis(), Vector3(q.x, h + 7.9, q.y)), steel)
+	if h >= 60.0:     # towers: a mechanical floor and a mast
+		var w := bb.size * 0.4
+		var q := bb.get_center()
+		if inside.call(q.x, q.y, minf(w.x, w.y) * 0.5):
+			B.box(Vector3(w.x, rng.randf_range(4.0, 7.0), w.y), dark, Vector3(q.x, h + 2.5, q.y))
+			if rng.randf() < 0.5:
+				var mast := CylinderMesh.new(); mast.top_radius = 0.15; mast.bottom_radius = 0.35; mast.height = rng.randf_range(10, 25); mast.radial_segments = 5
+				B.add_mesh(mast, Transform3D(Basis(), Vector3(q.x, h + 5.0 + mast.height / 2.0, q.y)), dark)
+	elif area > 150.0 and rng.randf() < 0.6:   # stair bulkhead
+		var q: Vector2 = spot.call(2.0)
+		if q.x != INF: B.box(Vector3(3.0, 2.8, 3.0), Paint.flat("#7a6e62", 0.9), Vector3(q.x, h + 1.4, q.y))
 
 static func _add(root: Node3D, st: SurfaceTool, mat: Material, shadows: bool) -> void:
 	var mesh := st.commit()

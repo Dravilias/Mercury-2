@@ -15,10 +15,13 @@ var ANCHOR: Vector3
 var pylons: Array[Alien] = []
 var lase := 0.0                  # 0..1
 var phase := "arrive"            # arrive, pylons, lase, falling, down
-var beam: MeshInstance3D
-var beam_mat: StandardMaterial3D
+var beam: Node3D
+var beam_mat: ShaderMaterial
 var shield: MeshInstance3D
-var shield_mat: StandardMaterial3D
+var shield_mat: ShaderMaterial
+var anchor_parts: Array[Node3D] = []
+var anchor_light: OmniLight3D
+var debris: Array = []           # [node, velocity, spin] hull pieces falling off
 var box: AABB                    # the ship's hull, relative to its position
 var shadow_off := Vector3.ZERO
 
@@ -52,7 +55,7 @@ func run() -> void:
 		for p in pylons: if p.alive: n += 1
 		if n < left:
 			left = n
-			shield_mat.albedo_color.a = 0.022 * left + 0.015
+			shield_mat.set_shader_parameter("strength", 0.3 + 0.7 * left / 3.0)
 			fx.flash(mothership.position + box.get_center(), 30.0, Color("#ff5030"), 0.4)
 			if left > 0: radio("Mercury Actual", "Pylon down! %s to go. The shield is flickering." % ["One", "Two"][left - 1])
 	if over: return
@@ -132,35 +135,62 @@ func _ship_arrives() -> void:
 
 func _build_beam() -> void:
 	var bottom := mothership.position.y + box.position.y
-	beam = MeshInstance3D.new(); var c := CylinderMesh.new()
-	c.top_radius = 5.0; c.bottom_radius = 3.0; c.height = bottom; c.radial_segments = 12
-	beam.mesh = c; beam.position = ANCHOR + Vector3(0, bottom / 2.0, 0)
-	beam_mat = StandardMaterial3D.new(); beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	beam_mat.albedo_color = Color(1.0, 0.18, 0.06, 0.55); beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; beam_mat.disable_fog = true; beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	beam.material_override = beam_mat; beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	world.add_child(beam)
+	# the tether: a wide glowing column and a white-hot core inside it, from the mount's tip down to the anchor
+	beam = Node3D.new(); beam.position = ANCHOR + Vector3(0, bottom / 2.0, 0); world.add_child(beam)
+	beam_mat = ShaderMaterial.new(); beam_mat.shader = load("res://shaders/beam.gdshader")
+	for k in 2:
+		var mi := MeshInstance3D.new(); var c := CylinderMesh.new()
+		c.top_radius = 5.0 if k == 0 else 1.3; c.bottom_radius = 3.4 if k == 0 else 1.0; c.height = bottom; c.radial_segments = 16
+		c.cap_top = false; c.cap_bottom = false
+		mi.mesh = c; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m: ShaderMaterial = beam_mat if k == 0 else beam_mat.duplicate()
+		if k == 1: m.set_shader_parameter("core", 1.0)
+		mi.material_override = m; beam.add_child(mi)
+	# where it meets the street: a black anchor plate with a red ring, a glow on the ground, red light around it
+	var plate := MeshInstance3D.new(); var pm := CylinderMesh.new()
+	pm.top_radius = 6.5; pm.bottom_radius = 7.5; pm.height = 1.2; pm.radial_segments = 8
+	plate.mesh = pm; plate.material_override = Paint.flat("#141417", 0.5); plate.position = ANCHOR + Vector3(0, 0.6, 0)
+	world.add_child(plate); anchor_parts.append(plate)
+	var ring := MeshInstance3D.new(); var rm := TorusMesh.new(); rm.inner_radius = 7.6; rm.outer_radius = 8.3; rm.rings = 24; rm.ring_segments = 4
+	ring.mesh = rm; ring.position = ANCHOR + Vector3(0, 0.25, 0)
+	var gm := StandardMaterial3D.new(); gm.albedo_color = Color.BLACK; gm.emission_enabled = true; gm.emission = Models.GLOW; gm.emission_energy_multiplier = 5.0
+	ring.material_override = gm; world.add_child(ring); anchor_parts.append(ring)
+	for i in 4:     # claws driven into the street
+		var claw := MeshInstance3D.new(); var cm := PrismMesh.new(); cm.size = Vector3(2.0, 3.0, 1.0); claw.mesh = cm
+		claw.material_override = Paint.flat("#1c1c20", 0.5)
+		var a := i * PI / 2.0 + PI / 4.0
+		claw.position = ANCHOR + Vector3(cos(a) * 8.5, 0.9, sin(a) * 8.5); claw.rotation = Vector3(0, -a, -0.5)
+		world.add_child(claw); anchor_parts.append(claw)
+	var pool := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(46, 46); q.orientation = PlaneMesh.FACE_Y; pool.mesh = q
+	var g := Gradient.new(); g.set_color(0, Color(1, 0.25, 0.08, 0.9)); g.set_color(1, Color(1, 0.1, 0.02, 0.0))
+	var gt := GradientTexture2D.new(); gt.gradient = g; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
+	var pmat := StandardMaterial3D.new(); pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pmat.albedo_texture = gt
+	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; pmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	pool.material_override = pmat; pool.position = ANCHOR + Vector3(0, 0.08, 0); world.add_child(pool); anchor_parts.append(pool)
+	anchor_light = OmniLight3D.new(); anchor_light.light_color = Color(1.0, 0.3, 0.12); anchor_light.light_energy = 4.0; anchor_light.omni_range = 45.0
+	anchor_light.position = ANCHOR + Vector3(0, 6, 0); world.add_child(anchor_light)
 	map.grid.solid(ANCHOR.x - 3, ANCHOR.z - 3, ANCHOR.x + 3, ANCHOR.z + 3, 4.0)
 	fx.scorch(ANCHOR.x, ANCHOR.z, 14.0, Color("#1a0d0a"))
 	combat.boom(ANCHOR + Vector3(0, 1, 0), 9.0, 0.0, true)
 	rig.shake = 0.6
-	# the shield: a red skin around the hull, thinner with every pylon lost
+	# the shield: a bubble around the hull, bright at its rim, weaker with every pylon lost
 	shield = MeshInstance3D.new(); var s := SphereMesh.new()
 	var r := maxf(box.size.x, box.size.z) * 0.56
-	s.radius = r; s.height = box.size.y * 1.8; s.radial_segments = 24; s.rings = 12
+	s.radius = r; s.height = box.size.y * 1.8; s.radial_segments = 48; s.rings = 24
 	shield.mesh = s
-	shield_mat = StandardMaterial3D.new(); shield_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shield_mat.albedo_color = Color(1.0, 0.25, 0.12, 0.08); shield_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shield_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; shield_mat.disable_fog = true; shield_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shield_mat = ShaderMaterial.new(); shield_mat.shader = load("res://shaders/shield.gdshader")
+	shield_mat.set_shader_parameter("strength", 1.0)
 	shield.material_override = shield_mat; shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(shield)
 	_place_ship(mothership.position)
 
 func tick(dt: float) -> void:
 	super.tick(dt)
+	_tick_debris(dt)
 	if beam and beam.visible:
 		var k := 1.0 + sin(now() * 7.0) * 0.12
 		beam.scale = Vector3(k, 1, k)
+		if anchor_light: anchor_light.light_energy = 3.5 + sin(now() * 7.0) * 1.0
 		if randf() < dt * 6.0:
 			fx.spark(ANCHOR + Vector3(0, 1, 0), Vector3(randf_range(-6, 6), randf_range(4, 10), randf_range(-6, 6)), 0.5, Color("#ff5a30"), 0.4)
 
@@ -213,19 +243,34 @@ func _pods() -> void:
 
 func _pod(at: Vector3) -> void:
 	var from := _hull_point()
-	var pod := MeshInstance3D.new(); var c := CapsuleMesh.new(); c.radius = 1.2; c.height = 4.0; pod.mesh = c
-	pod.material_override = Paint.flat("#2a2a2e", 0.6); world.add_child(pod)
+	var pod := Models.instance("alien2_pod"); world.add_child(pod)
+	var petals: Array[Node3D] = []; var rubble: Node3D = null
+	for n in pod.find_children("*", "Node3D", true, false):
+		if n.name.begins_with("Petal"): petals.append(n)
+		elif n.name.begins_with("Rubble"): rubble = n
+	if rubble: rubble.visible = false
 	var t := 0.0; var T := 2.2
 	while t < T and not over:
 		var dt: float = await ticked
 		t += dt
 		pod.position = from.lerp(at, t / T)
-		if randf() < 0.7: fx.puff(pod.position + Vector3(0, 2, 0), randf_range(1.0, 1.8), 2.5, 0.3, 0.3)
-	pod.position = at + Vector3(0, 1.2, 0)
-	pod.rotation.z = randf_range(-0.3, 0.3)
+		pod.rotation.y += dt * 2.0
+		if randf() < 0.8: fx.puff(pod.position + Vector3(0, 3, 0), randf_range(1.4, 2.4), 2.5, 0.3, 0.3)
+		if randf() < 0.5: fx.spark(pod.position + Vector3(0, 4, 0), Vector3(randf_range(-2, 2), 8, randf_range(-2, 2)), 0.5, Color("#ff5a30"), 0.3)
+	pod.position = at
 	if over: return
+	if rubble: rubble.visible = true
 	combat.boom(at + Vector3(0, 0.5, 0), 4.0, 0.0, true)
 	combat.spawn_squad(at, 5)
+	# the petals open (each about its own tangent axis, top swinging outward)
+	var k := 0.0
+	while k < 1.0 and not over:
+		var dt: float = await ticked
+		k = minf(1.0, k + dt * 1.6)
+		for i in petals.size():
+			var a := i * PI / 2.0
+			var axis := Vector3(-sin(a), 0, -cos(a))
+			petals[i].basis = Basis(axis, k * 1.15)
 
 func _waves() -> void:
 	var n := 0
@@ -303,7 +348,8 @@ func _jets_over_ship() -> void:
 		j.rotation.y = atan2(-(to.z - j.position.z), to.x - j.position.x)
 		flights.append({"node": j, "path": [to], "speed": 170.0, "remove": true})
 
-## the core gives: blasts all along the hull, the tether dies, the ship rolls over and goes down east into the river
+## the core gives: blasts all along the hull, the tether dies, the ship breaks in three and goes down east into the
+## river. Its height along the way is planned in advance so the hull stays above every building it passes over.
 func _ship_falls() -> void:
 	phase = "falling"
 	radio("Mercury Guns", "Core is breached! She's coming apart!")
@@ -312,25 +358,48 @@ func _ship_falls() -> void:
 	_ship_blasts(30, 0.4)
 	await wait(4.0)
 	beam.visible = false
+	for n in anchor_parts: n.visible = false
+	if anchor_light: anchor_light.visible = false
 	fx.flash(ANCHOR + Vector3(0, 10, 0), 40.0, Color("#ff5030"), 0.5)
 	radio("Mercury Actual", "The tether is gone! Look at it!")
 	var from := mothership.position
 	var to := from + Vector3(900, -from.y - 60.0, -250)
-	var t := 0.0; var T := 26.0
+	var T := 26.0
+	var path := _fall_path(from, to)
+	var parts := {}
+	for nm in ["Bow", "Mid", "Stern"]:
+		var n := mothership.find_child(nm, true, false) as Node3D
+		if n: parts[nm] = [n, n.position, n.rotation]
+	var t := 0.0
 	while t < T:
 		var dt: float = await ticked
 		t += dt
-		var k := t / T
-		_place_ship(from.lerp(to, k * k))
-		mothership.rotation = Vector3(0.0, k * 0.3, -k * 0.35)
-		if randf() < dt * 5.0:
-			var p := _hull_point(false)
-			fx.explosion(p, randf_range(5.0, 10.0))
-		if randf() < dt * 12.0:
-			fx.puff(_hull_point(false), randf_range(8, 14), randf_range(10, 18), 0.15, 2.0)
+		var k := minf(t / T, 1.0)
+		var i := int(k * (path.size() - 1))
+		var f := k * (path.size() - 1) - i
+		var y: float = lerpf(path[i], path[mini(i + 1, path.size() - 1)], f)
+		var p := from.lerp(to, k * k); p.y = y
+		_place_ship(p)
+		mothership.rotation = _fall_rot(k)
+		# from a third of the way the bow and stern tear off the middle and drop faster
+		var brk := clampf((k - 0.3) / 0.7, 0.0, 1.0)
+		for nm in parts:
+			var d: Array = parts[nm]
+			var sgn := 1.0 if nm == "Bow" else (-1.0 if nm == "Stern" else 0.0)
+			(d[0] as Node3D).position = (d[1] as Vector3) + Vector3(sgn * 4.0 * brk, -abs(sgn) * 9.0 * brk * brk, sgn * 1.5 * brk)
+			(d[0] as Node3D).rotation = (d[2] as Vector3) + Vector3(sgn * 0.12 * brk, 0, -sgn * 0.28 * brk)
+		if randf() < dt * 6.0:
+			var q := _hull_point(false)
+			fx.explosion(q, randf_range(6.0, 12.0)); fx.flash(q, 25.0, Color("#ffb060"), 0.2)
+		if randf() < dt * 18.0:        # a trail of black smoke and fire from the breaks
+			var q := _hull_point(false)
+			fx.puff(q, randf_range(14, 24), randf_range(12, 20), 0.1, 3.0)
+			fx.spark(q, Vector3(randf_range(-5, 5), randf_range(-2, 4), randf_range(-5, 5)), randf_range(2.0, 4.0), Color("#ff7a2a"), 0.8, 2.0)
+		if randf() < dt * 3.0 and debris.size() < 30: _shed(_hull_point(true))
 		rig.shake = maxf(rig.shake, 0.2)
 	var hit := to + Vector3(0, 40, 0)
 	for k in 8: fx.explosion(hit + Vector3(randf_range(-60, 60), randf_range(0, 60), randf_range(-40, 40)), 30.0)
+	for k in 30: fx.puff(hit + Vector3(randf_range(-150, 150), randf_range(0, 40), randf_range(-90, 90)), randf_range(25, 45), randf_range(15, 25), 0.35, 4.0)
 	fx.flash(hit, 80.0, Color("#ffd27a"), 1.0)
 	mothership.visible = false; ms_shadow.visible = false
 	rig.shake = 1.0
@@ -339,6 +408,72 @@ func _ship_falls() -> void:
 	await wait(3.0)
 	radio("Mercury Actual", "It's down. It's in the river. All units, Mercury... it's over. Well done, Marines.")
 	await wait(4.0)
+
+func _fall_rot(k: float) -> Vector3:
+	return Vector3(0.0, k * 0.3, -k * 0.3)
+
+## the height of the ship's origin along the fall (k = 0..1 in 60 steps): the planned dive, lifted wherever the
+## tilted hull would touch a building under it, then made to only ever go down (no climbing back up)
+func _fall_path(from: Vector3, to: Vector3) -> PackedFloat32Array:
+	var B: Array = OsmMap.data(map.def.osm).buildings
+	var tall: Array = []
+	for b in B:
+		if float(b.h) < 25.0: continue
+		var c := Vector2.ZERO
+		for v in b.p: c += Vector2(v[0], v[1])
+		c /= b.p.size()
+		tall.append([c, float(b.h)])
+	var N := 60
+	var need := PackedFloat32Array(); need.resize(N + 1)
+	var plan := PackedFloat32Array(); plan.resize(N + 1)
+	var sc := mothership.scale.x
+	for i in N + 1:
+		var k := float(i) / N
+		var p := from.lerp(to, k * k)
+		plan[i] = p.y
+		var basis := Basis.from_euler(_fall_rot(k)) * Basis.from_scale(mothership.scale)
+		var inv := basis.inverse()
+		var lift := -INF
+		for tb in tall:
+			var c: Vector2 = tb[0]
+			# the building's place in the ship's own frame (ignoring height), then the hull's underside height there
+			var lp := inv * Vector3(c.x - p.x, 0.0, c.y - p.z)
+			var hx := box.position.x / sc; var hz := box.position.z / sc
+			if lp.x < hx - 3.0 or lp.x > hx + box.size.x / sc + 3.0 or lp.z < hz - 3.0 or lp.z > hz + box.size.z / sc + 3.0: continue
+			var under := (basis * Vector3(lp.x, box.position.y / sc, lp.z)).y
+			lift = maxf(lift, float(tb[1]) + 25.0 - under)
+		need[i] = lift
+	var out := PackedFloat32Array(); out.resize(N + 1)
+	var env := -INF
+	for i in range(N, -1, -1):
+		env = maxf(env, need[i])
+		out[i] = maxf(plan[i], env)
+	return out
+
+## a piece of hull breaking off and tumbling down, trailing smoke
+func _shed(at: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var m: Mesh
+	match randi() % 3:
+		0: var bm := BoxMesh.new(); bm.size = Vector3(randf_range(4, 14), randf_range(1.5, 4), randf_range(3, 10)); m = bm
+		1: var pm := PrismMesh.new(); pm.size = Vector3(randf_range(5, 12), randf_range(2, 6), randf_range(3, 8)); m = pm
+		_: var cm := CylinderMesh.new(); cm.top_radius = randf_range(0.6, 1.5); cm.bottom_radius = cm.top_radius; cm.height = randf_range(8, 18); cm.radial_segments = 6; m = cm
+	mi.mesh = m; mi.material_override = Paint.flat("#1e1f23", 0.5)
+	mi.position = at; world.add_child(mi)
+	debris.append([mi, Vector3(randf_range(-15, 15), randf_range(-5, 5), randf_range(-15, 15)), Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2))])
+
+func _tick_debris(dt: float) -> void:
+	var keep: Array = []
+	for d in debris:
+		var n: MeshInstance3D = d[0]
+		d[1].y -= 9.8 * dt
+		n.position += d[1] * dt; n.rotation += d[2] * dt
+		if randf() < dt * 8.0: fx.puff(n.position, randf_range(3, 6), randf_range(4, 7), 0.15, 1.0)
+		if n.position.y < 0.5:
+			fx.explosion(Vector3(n.position.x, 0.5, n.position.z), 5.0)
+			n.queue_free()
+		else: keep.append(d)
+	debris = keep
 
 func _our_center() -> Vector3:
 	var c := Vector3.ZERO; var n := 0

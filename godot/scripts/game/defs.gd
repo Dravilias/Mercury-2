@@ -62,14 +62,6 @@ const ALLY_PLATOONS := [
 const CIV_GROUP := {"id": "civ", "name": "Civilians", "short": "CIV", "card": "Civilians", "men": "people", "unit": "civilian", "count": 10,
 	"formation": "blob", "ack": ["We're coming out!"], "move": ["Go, go!"]}
 
-## where each platoon starts on a map (formation center and facing)
-const STARTS := {
-	"harbor": {
-		"sq1": [-22.0, 84.0, PI / 2.0], "sq2": [22.0, 84.0, PI / 2.0], "tanks": [0.0, 96.0, PI / 2.0], "mech": [-34.0, 104.0, PI / 2.0],
-		"strykers": [34.0, 104.0, PI / 2.0], "scouts": [0.0, 118.0, PI / 2.0], "apaches": [20.0, 122.0, PI / 2.0], "lift": [-20.0, 122.0, PI / 2.0], "amtracs": [-50.0, 110.0, PI / 2.0],
-	},
-}
-
 ## the alien machines. r: hit radius, range: how far they shoot, armor: share of small-arms damage that gets through,
 ## leg: leg swing when walking, halo: size of the red glow on the ground under them
 const ALIENS := {

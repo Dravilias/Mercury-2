@@ -54,7 +54,7 @@ func setup(type_id: String, g: NavGrid, pos: Vector3, face: float) -> void:
 	position = pos; rotation.y = yaw
 	if kind == "soldier":
 		var civ: bool = def.get("civ", false)
-		soldier = SoldierRig.new() if civ else MdSoldier.new(); add_child(soldier)   # Marines: the Millennium Dawn model
+		soldier = MdSoldier.new(); add_child(soldier)   # Marines and civilians: the Millennium Dawn figure
 		soldier.build(["#b98d6c", "#8a5a3c", "#e0b896", "#6e4a32"].pick_random(), civ,
 			["#a8302a", "#d8d4c8", "#3a6a9a", "#c9a23a", "#5a8a4a", "#8a4a8a"].pick_random(), ["#3d4250", "#5a4a3a", "#2e2e33", "#4a5a6a"].pick_random())
 		model = soldier

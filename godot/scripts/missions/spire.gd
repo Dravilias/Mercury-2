@@ -1,23 +1,15 @@
 ## The spire mission: an alien anti-air spire keeps every jet off the city. The company fights its way to it and
 ## brings it down — tanks, naval guns, Hellfires, whatever reaches it; then the Hornets are cleared in (X) and the
 ## district has to be held. Where everything stands comes from the map ("spire_mission" in its definition), so the
-## same mission runs on any map; the default is the harbor test map.
+## same mission runs on any map that defines it.
 class_name SpireMission
 extends Mission
 
-const HARBOR := {
-	"spire": [110.0, -125.0], "face": PI / 2.0, "cam": [40.0, 40.0],
-	"start": {"sq1": [-40.0, 66.0], "sq2": [40.0, 66.0], "tanks": [0.0, 58.0], "mech": [-90.0, 70.0], "strykers": [90.0, 70.0],
-		"scouts": [0.0, 82.0], "lift": [-20.0, 122.0], "apaches": [0.0, 95.0]},
-	"posts": [[60.0, -40.0], [140.0, -40.0], [100.0, -5.0], [20.0, -30.0], [160.0, -90.0], [60.0, -95.0]],
-	"walkers": [[110.0, -80.0], [30.0, -100.0]],
-	"waves": [-150.0, 180.0, -210.0],        # x from, x to, z: where reinforcements come from
-}
 var P: Dictionary
 var SPIRE: Vector3
 
 func run() -> void:
-	P = map.def.get("spire_mission", HARBOR)
+	P = map.def.spire_mission
 	SPIRE = Vector3(P.spire[0], 0, P.spire[1])
 	_start_positions()
 	_garrison()

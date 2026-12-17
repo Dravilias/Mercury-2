@@ -408,22 +408,106 @@ def drop_pod():
             rot=(random.uniform(-0.6, 0.6), random.uniform(-0.6, 0.6), random.uniform(0, 3)))
     return root
 
+def _clip_x(pts, x0, x1):
+    """The part of a convex outline between x0 and x1 (Sutherland-Hodgman against two vertical lines)."""
+    def cut(poly, keep, xc):
+        out = []
+        for i, a in enumerate(poly):
+            b = poly[(i + 1) % len(poly)]
+            ka, kb = keep(a[0]), keep(b[0])
+            if ka:
+                out.append(a)
+            if ka != kb:
+                t = (xc - a[0]) / (b[0] - a[0]); out.append((xc, a[1] + t * (b[1] - a[1])))
+        return out
+    return cut(cut(pts, lambda x: x >= x0, x0), lambda x: x <= x1, x1)
+
+def _half_width(pts, x):
+    """How far the outline reaches to each side at x (for ribs and light rows)."""
+    ys = []
+    for i, a in enumerate(pts):
+        b = pts[(i + 1) % len(pts)]
+        if (a[0] - x) * (b[0] - x) <= 0 and a[0] != b[0]:
+            ys.append(a[1] + (x - a[0]) / (b[0] - a[0]) * (b[1] - a[1]))
+    return (min(ys), max(ys)) if ys else (0.0, 0.0)
+
 def mothership():
-    """Mothership at 1:10 scale (the real thing is ~1.1 km long)."""
-    root = empty("Mothership", (0, 0, 20)); g = root
-    prism("Slab", [(57, 0), (52, 30), (-52, 33), (-57, 26), (-57, -26), (-52, -33), (52, -30)], "z", -3.5, 3.5, "armor", g, 0.3)
-    prism("TierA", [(44, 0), (40, 24), (-44, 26), (-48, 0), (-44, -26), (40, -24)], "z", 3.5, 6, "plate", g, 0.25)
-    prism("TierB", [(28, 0), (24, 15), (-30, 16), (-34, 0), (-30, -16), (24, -15)], "z", 6, 8.5, "armor", g, 0.2)
-    prism("Bridge", [(10, 0), (6, 5), (-12, 5), (-14, 0), (-12, -5), (6, -5)], "z", 8.5, 11, "plate", g, 0.15)
-    for x in range(-48, 50, 8):  # trench of greebles across the top
-        box(f"Greeble{x}", (x, 21 if x % 16 else -21, 6.4), (random.uniform(3, 6), random.uniform(2, 4), random.uniform(0.6, 1.6)), "mech", g, 0.05)
-    for x in range(-50, 51, 5):
-        for y in range(-27, 28, 6):
-            if (x * 7 + y * 3) % 5 == 0:
-                continue
-            box(f"UnderLight{x}{y}", (x, y, -3.56), (0.9, 0.9, 0.1), "glow", g, 0)
-    for x in (-30, 0, 30):
-        box(f"Bay{x}", (x, 0, -3.55), (8, 5, 0.08), "glowsoft", g, 0)
+    """Mothership at 1:10 scale (the real thing is ~1.1 km long). Three hull sections (Bow, Mid, Stern, each under
+    its own empty) so the game can break it apart as it falls. The underside carries the detail seen from the street:
+    transverse ribs, two keels, armor plates, rows of red lights along the edges, drop bays, gun blisters, and the
+    tether mount (an octagonal cone under the middle, its glowing tip is the lowest point of the ship)."""
+    root = empty("Mothership", (0, 0, 20))
+    SLAB = [(57, 0), (52, 30), (-52, 33), (-57, 26), (-57, -26), (-52, -33), (52, -30)]
+    TIERA = [(44, 0), (40, 24), (-44, 26), (-48, 0), (-44, -26), (40, -24)]
+    TIERB = [(28, 0), (24, 15), (-30, 16), (-34, 0), (-30, -16), (24, -15)]
+    BRIDGE = [(10, 0), (6, 5), (-12, 5), (-14, 0), (-12, -5), (6, -5)]
+    rnd = random.Random(7)
+    for sec, x0, x1 in (("Bow", 19.3, 60), ("Mid", -18.7, 18.7), ("Stern", -60, -19.3)):
+        g = empty(sec, (0, 0, 0), root)
+        for nm, pts, z0, z1, mat, bev in (("Slab", SLAB, -3.5, 3.5, "armor", 0.3), ("TierA", TIERA, 3.5, 6, "plate", 0.25),
+                                          ("TierB", TIERB, 6, 8.5, "armor", 0.2), ("Bridge", BRIDGE, 8.5, 11, "plate", 0.15)):
+            part = _clip_x(pts, x0, x1)
+            if len(part) >= 3:
+                prism(f"{sec}{nm}", part, "z", z0, z1, mat, g, bev)
+        # the seam between sections: a dark recess, so the joints read before the ship breaks
+        for xs in (x0, x1):
+            if abs(xs) < 30:
+                lo, hi = _half_width(SLAB, xs)
+                box(f"{sec}Seam{xs}", (xs, (lo + hi) / 2, 0), (0.5, hi - lo - 0.6, 7.2), "dark", g, 0)
+        xa, xb = max(x0, -56), min(x1, 56)
+        # transverse ribs every 6 m and armor plates between them
+        x = xa + 2.5
+        while x < xb - 1.5:
+            lo, hi = _half_width(SLAB, x)
+            beam(f"{sec}Rib{x:.0f}", (x, lo + 1.2, -3.9), (x, hi - 1.2, -3.9), 0.9, 0.8, "plate", g, 0.1)
+            px = x + 3
+            plo, phi = _half_width(SLAB, min(px + 2.5, 55.5)) if px > 0 else _half_width(SLAB, max(px - 2.5, -55.5))
+            for y in range(int(max(lo, plo)) + 5, int(min(hi, phi)) - 6, 7):
+                if rnd.random() < 0.7 and px + 2.4 < xb and px - 2.4 > xa:
+                    box(f"{sec}Plate{x:.0f}_{y}", (px, y + 2, -3.72), (rnd.uniform(3.2, 4.6), rnd.uniform(3, 5.0), 0.35), "mech" if rnd.random() < 0.3 else "plate", g, 0.05)
+            x += 6
+        # two keels along the length
+        for y in (-12, 12):
+            beam(f"{sec}Keel{y}", (xa + 1, y, -4.4), (xb - 1, y, -4.4), 1.6, 1.4, "armor", g, 0.15)
+            beam(f"{sec}KeelGlow{y}", (xa + 2, y, -5.12), (xb - 2, y, -5.12), 0.35, 0.06, "glowsoft", g, 0)
+        # rows of red lights along both long edges, and a glowing strip around the underside rim
+        x = xa + 1.5
+        while x < xb - 1:
+            lo, hi = _half_width(SLAB, x)
+            for y in (lo + 2.2, hi - 2.2, lo + 5.5, hi - 5.5):
+                box(f"{sec}Light{x:.0f}_{y:.0f}", (x, y, -3.58), (0.8, 0.8, 0.1), "glow", g, 0)
+            x += 3
+        part = _clip_x(SLAB, x0, x1)
+        for i, a in enumerate(part):
+            b = part[(i + 1) % len(part)]
+            if abs(a[0] - b[0]) < 0.01 and abs(a[0]) < 30:
+                continue                                # no rim across a seam
+            c = Vector(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0)).normalized() * 1.0
+            beam(f"{sec}Rim{i}", (a[0] - c.x, a[1] - c.y, -3.58), (b[0] - c.x, b[1] - c.y, -3.58), 0.3, 0.08, "glowsoft", g, 0)
+    # drop bays fore and aft: a glowing well with a heavy frame
+    for sec, x in (("Bow", 34), ("Stern", -34)):
+        g = bpy.data.objects[sec]
+        box(f"{sec}Bay", (x, 0, -3.62), (9, 6, 0.08), "glowsoft", g, 0)
+        for dy in (-3.4, 3.4):
+            beam(f"{sec}BayFrame{dy}", (x - 5, dy, -4.0), (x + 5, dy, -4.0), 0.8, 0.9, "plate", g, 0.08)
+        for dx in (-5, 5):
+            beam(f"{sec}BayFrameX{dx}", (x + dx, -3.8, -4.0), (x + dx, 3.8, -4.0), 0.8, 0.9, "plate", g, 0.08)
+        # gun blisters on the corners of the section
+        for y in (-20, 20):
+            prism(f"{sec}Blister{y}", [(x - 3, y - 2), (x + 3, y - 2), (x + 4, y), (x + 3, y + 2), (x - 3, y + 2), (x - 4, y)], "z", -5.4, -3.5, "armor", g, 0.1)
+            box(f"{sec}BlisterGlow{y}", (x + 4.05, y, -4.6), (0.08, 1.4, 0.5), "glow", g, 0)
+    # the tether mount under the middle
+    g = bpy.data.objects["Mid"]
+    _shaft("MidMount", [(-3.5, 6.0), (-5.5, 4.2), (-7.5, 2.2), (-8.2, 1.4)], 8, "armor", g, math.pi / 8)
+    for i in range(8):
+        a = i * math.pi / 4 + math.pi / 8
+        beam(f"MidMountStrut{i}", (7.5 * math.cos(a), 7.5 * math.sin(a), -3.7), (2.6 * math.cos(a), 2.6 * math.sin(a), -7.2), 0.5, 0.5, "plate", g, 0.05)
+    cyl("MidMountRing", (0, 0, -6.4), (0, 0, -6.0), 3.6, "glowsoft", g, 16)
+    cyl("MidMountTip", (0, 0, -8.35), (0, 0, -8.2), 1.2, "glow", g, 12)
+    # top: a trench of greebles (seen from the skyline shots)
+    for x in range(-40, 37, 8):
+        sec = "Bow" if x > 19 else ("Stern" if x < -19 else "Mid")
+        box(f"{sec}Greeble{x}", (x, 21 if x % 16 else -21, 6.4), (random.uniform(3, 6), random.uniform(2, 4), random.uniform(0.6, 1.6)), "mech", bpy.data.objects[sec], 0.05)
     return root
 
 def _shaft(name, rings_, n, mat, parent, rot=0.0):

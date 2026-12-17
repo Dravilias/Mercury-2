@@ -33,21 +33,27 @@ static func texture(name: String) -> Texture2D:
 	var img: Image
 	match name:
 		"grass":
-			img = _noise_image(256, "#7a774a", 0.10, 3000, 2)
+			img = _noise_image(256, "#6c7444", 0.10, 3000, 2)
 			var rng := RandomNumberGenerator.new(); rng.seed = 3
 			for i in 500:
 				var c := Color(0.235, 0.282, 0.141, 0.22) if rng.randf() < 0.55 else Color(0.588, 0.518, 0.337, 0.22)
 				var r := rng.randi_range(1, 4)
 				img.blend_rect(_dot(r, c), Rect2i(0, 0, r, r), Vector2i(rng.randi_range(0, 255), rng.randi_range(0, 255)))
-		"asphalt": img = _noise_image(128, "#55585b", 0.08, 900, 2)
+		"asphalt": img = _noise_image(128, "#46494d", 0.08, 900, 2)
 		"sidewalk":
-			img = _noise_image(64, "#a19d93", 0.06, 200, 2)
+			img = _noise_image(64, "#98948a", 0.06, 200, 2)
 			for x in [0, 16, 32, 48]: img.fill_rect(Rect2i(x, 0, 1, 64), Color(0, 0, 0, 0.18))
 		"lot": img = _noise_image(128, "#a89a7a", 0.10, 600, 3)
-		"concrete":
-			img = _noise_image(128, "#9c9a93", 0.07, 500, 2)
+		"concrete":   # plazas and paved lots: darker than before (the bright grey flattened every wide shot), stained
+			img = _noise_image(128, "#86857f", 0.07, 500, 2)
+			var rng2 := RandomNumberGenerator.new(); rng2.seed = 11
+			for i in 14:
+				var r := rng2.randi_range(6, 18)
+				img.blend_rect(_dot(r, Color(0.2, 0.19, 0.17, 0.12)), Rect2i(0, 0, r, r), Vector2i(rng2.randi_range(0, 127), rng2.randi_range(0, 127)))
 			for x in [0, 32, 64, 96]:
-				img.fill_rect(Rect2i(x, 0, 1, 128), Color(0.45, 0.45, 0.43)); img.fill_rect(Rect2i(0, x, 128, 1), Color(0.45, 0.45, 0.43))
+				img.fill_rect(Rect2i(x, 0, 1, 128), Color(0.4, 0.4, 0.38)); img.fill_rect(Rect2i(0, x, 128, 1), Color(0.4, 0.4, 0.38))
+		"gravel": img = _noise_image(64, "#77736c", 0.16, 900, 1, 5)
+	img.generate_mipmaps()          # without them distant ground shimmers
 	var t := ImageTexture.create_from_image(img)
 	_tex[name] = t
 	return t

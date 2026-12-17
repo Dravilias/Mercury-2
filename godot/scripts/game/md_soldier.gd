@@ -18,13 +18,19 @@ var aim_amt := 0.0
 var civ := false
 var rifle: Node3D
 
-func build(_skin := "", _civ := false, _shirt := "", _trousers := "") -> void:
-	body = Models.instance(MODELS.pick_random()); add_child(body)
+const CIV_TEXTURES := 10              # godot/assets/civ/civ_<n>.png, made by tools/civ_textures.py
+
+## civilians are the same figure in plain clothes (md_marine_2 repainted), without the rifle, arms swinging
+func build(_skin := "", is_civ := false, _shirt := "", _trousers := "") -> void:
+	civ = is_civ
+	body = Models.instance("md_marine_2" if civ else MODELS.pick_random()); add_child(body)
+	var clothes: Texture2D = load("res://assets/civ/civ_%d.png" % (randi() % CIV_TEXTURES)) if civ else null
 	for mi in Models.meshes_of(body):          # the texture as painted: no metal, matte cloth
 		for k in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(k) as StandardMaterial3D
 			if m:
 				var d := m.duplicate() as StandardMaterial3D; d.metallic = 0.0; d.roughness = 0.9; d.metallic_specular = 0.2
+				if clothes: d.albedo_texture = clothes
 				mi.set_surface_override_material(k, d)
 	body.scale = Vector3.ONE * (1.8 / HEIGHT) * randf_range(0.96, 1.04)
 	body.rotation.y = PI / 2.0
@@ -32,6 +38,7 @@ func build(_skin := "", _civ := false, _shirt := "", _trousers := "") -> void:
 	for b in skel.get_bone_count():
 		var g := skel.get_bone_global_rest(b)
 		bones[skel.get_bone_name(b)] = [b, skel.get_bone_rest(b).basis.get_rotation_quaternion(), g.basis.orthonormalized(), skel.get_bone_rest(b).origin]
+	if civ: return
 	# the M4: carried at low ready or shouldered; placed each frame relative to the chest (see _place_rifle)
 	rifle = Node3D.new(); skel.add_child(rifle)
 	var black := SoldierRig.mat("#1d1d1b", 0.5)
@@ -41,7 +48,7 @@ func build(_skin := "", _civ := false, _shirt := "", _trousers := "") -> void:
 
 func make_medic() -> void: pass
 func make_leader() -> void: pass
-func fire() -> void: recoil = 1.0
+func fire() -> void: recoil = 0.0 if civ else 1.0
 
 ## turn a bone about an axis given in model space (X: left, Y: up, Z: forward), on top of its rest pose
 func _turn(name: String, rots: Array) -> void:
@@ -109,6 +116,14 @@ func animate(dt: float, speed: float, aiming: bool, kneel: bool, down: bool) -> 
 	var hip: Array = bones.Hip
 	skel.set_bone_pose_position(hip[0], (hip[3] as Vector3) + Vector3(0, -crouch * 1.7 - (absf(s) * 0.12 if speed > 0.1 else 0.0), 0))
 	_turn("back_mid", [[X, 0.3 if running else (0.1 if speed > 0.1 else 0.0)]])
+	if civ:      # hands down at the sides, swinging against the legs
+		for side in [["LeftArm", "LeftForeArm", "LeftHand", 1.0, -s], ["RightArm", "RightForeArm", "RightHand", -1.0, s]]:
+			var sh := skel.get_bone_global_pose(bones[side[0]][0]).origin
+			var swing: float = side[4] * amp * 0.9
+			_reach(side[0], side[1], side[2], sh + Vector3(side[3] * 0.45, -2.55, swing), Vector3(0, -0.3, -1.0))
+		rotation.z = lie * PI / 2.0
+		position.y = lie * 0.2
+		return
 	# the rifle, then both hands on it: right on the grip (elbow out to the right), left on the handguard
 	_place_rifle()
 	_reach("RightArm", "RightForeArm", "RightHand", rifle.transform * GRIP, Vector3(-1.0, -0.8, -0.4))

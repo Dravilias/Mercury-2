@@ -329,6 +329,9 @@ func _build_backdrop() -> void:
 			var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
 			if m:
 				var d := m.duplicate() as StandardMaterial3D; d.disable_fog = true
+				if not d.emission_enabled:      # dark gunmetal, not pure black: lit and shadowed faces read from the street
+					d.albedo_color = Color(0.2, 0.21, 0.24).lerp(d.albedo_color, 0.3); d.metallic = 0.55; d.roughness = 0.45
+					d.rim_enabled = true; d.rim = 0.35; d.rim_tint = 0.6
 				mi.set_surface_override_material(s, d)
 	world.add_child(ms); mothership = ms
 	# its shadow: a vast shadow-only slab high over the northern districts
