@@ -133,6 +133,8 @@ func _process(dt: float) -> void:
 		combat.tick(step / n)
 	var t2 := Time.get_ticks_usec()
 	if mission: mission.tick(step)
+	# buildings in front of what the camera looks at turn see-through (wider when zoomed out)
+	OsmMap.see_through_at(rig.cam.global_position if rig.cam else rig.global_position, rig.target + Vector3(0, 2, 0), 0.0 if campaign_screen else clampf(rig.dist * 0.22, 10.0, 45.0))
 	combat.draw(step)
 	if Game.args.has("test"):
 		prof[0] += t1 - t0; prof[1] += t2 - t1; prof[2] += Time.get_ticks_usec() - t2; prof[3] += 1

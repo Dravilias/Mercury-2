@@ -9,10 +9,12 @@
 // fades to its average color, so it never shimmers.
 shader_type spatial;
 render_mode cull_back;
+#include "res://shaders/cut.gdshaderinc"
 
 uniform vec3 sky_tint : source_color = vec3(0.62, 0.72, 0.82);
 
 varying float wy;
+varying vec3 wpos;
 varying flat vec4 info;
 
 vec3 to_linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
@@ -22,10 +24,12 @@ float band(float x, float a, float b, float w) { return smoothstep(a - w, a + w,
 
 void vertex() {
 	wy = VERTEX.y;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	info = CUSTOM0;
 }
 
 void fragment() {
+	see_through(wpos, FRAGCOORD.xy);
 	float u = UV.x;
 	float run = info.x; float h = info.y; int fam = int(info.z + 0.5); float seed = info.w;
 	vec3 wall = to_linear(COLOR.rgb);

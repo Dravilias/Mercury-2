@@ -136,6 +136,111 @@ static func build(D: Dictionary, B: SceneryBuilder, grid: NavGrid, rect: Rect2, 
 			var pm := PlaneMesh.new(); pm.size = Vector2(rng.randf_range(0.25, 0.5), rng.randf_range(0.3, 0.6))
 			B.add_mesh(pm, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(q.x, 0.065, q.y)), white)
 
+## Open paved ground (plazas, lots, the concrete between ramps) read as unfinished. On a lattice over the region,
+## every point that is paved land, away from streets, paths, buildings and parks, and well clear of the map's
+## gameplay points (the beachhead, objectives, landing zones) gets one of: a row of parked or burnt cars on striped
+## asphalt, planters with a tree, bench and lamp, or a wartime corner (sandbags, crates, a wreck).
+static func open_ground(D: Dictionary, def: Dictionary, B: SceneryBuilder, grid: NavGrid, rect: Rect2, rng: RandomNumberGenerator) -> int:
+	var keep_clear: Array[Vector2] = []
+	_points(def, keep_clear)
+	# every road and path, bucketed in 40 m cells
+	var cells := {}
+	for rd in D.roads:
+		var pts: Array = rd.p
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1]); var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if not rect.grow(40.0).has_point(a): continue
+			for k in [a, b, a.lerp(b, 0.5)]:
+				var key := Vector2i(floori(k.x / 40.0), floori(k.y / 40.0))
+				if not cells.has(key): cells[key] = []
+				cells[key].append([a, b, float(rd.w)])
+	var road_clear := func(q: Vector2, margin: float) -> bool:
+		var c := Vector2i(floori(q.x / 40.0), floori(q.y / 40.0))
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				for s in cells.get(c + Vector2i(dx, dz), []):
+					var p := Geometry2D.get_closest_point_to_segment(q, s[0], s[1])
+					if p.distance_to(q) < float(s[2]) / 2.0 + margin: return false
+		return true
+	var asphalt := Paint.ground("asphalt", 30.0); var stripe := Paint.flat("#d8d6cc", 0.8)
+	var concrete := Paint.flat("#9a968c", 1.0); var soil := Paint.flat("#4a3d2e", 1.0)
+	var sand := Paint.flat("#a8946a", 1.0); var crate := Paint.flat("#6a5a3e", 0.9); var metal := Paint.flat("#4a4e52", 0.6)
+	var glow := StandardMaterial3D.new(); glow.albedo_color = Color("#fff2c0"); glow.emission_enabled = true; glow.emission = Color("#fff2c0"); glow.emission_energy_multiplier = 0.6
+	var placed := 0
+	var step := 26.0
+	var z := rect.position.y + step * 0.5
+	while z < rect.end.y:
+		var x := rect.position.x + step * 0.5 + (step * 0.5 if int(z / step) % 2 else 0.0)
+		while x < rect.end.x:
+			var q := Vector2(x + rng.randf_range(-4, 4), z + rng.randf_range(-4, 4))
+			x += step
+			if not (grid.is_land(q.x, q.y) and grid.walkable(q.x, q.y)): continue
+			var near_building := false
+			for o in [Vector2(9, 0), Vector2(-9, 0), Vector2(0, 9), Vector2(0, -9), Vector2(6, 6), Vector2(-6, -6), Vector2(6, -6), Vector2(-6, 6)]:
+				if not grid.walkable(q.x + o.x, q.y + o.y): near_building = true; break
+			if near_building: continue
+			var clear := true
+			for p in keep_clear: if p.distance_to(q) < 60.0: clear = false; break
+			if not clear or not road_clear.call(q, 5.0): continue
+			var in_park := false
+			for pk in D.parks:
+				if pk.p.size() >= 3 and Geometry2D.is_point_in_polygon(q, OsmMap.poly(pk.p)): in_park = true; break
+			if in_park: continue
+			placed += 1
+			var yaw := rng.randf() * PI
+			var basis := Basis(Vector3.UP, yaw)
+			var roll := rng.randf()
+			if roll < 0.45:     # parking row: asphalt pad, stall lines, 2-4 cars (some burnt)
+				B.add_mesh(_plane(Vector2(15.0, 11.0)), Transform3D(basis, Vector3(q.x, 0.035, q.y)), asphalt)
+				for k in 6:
+					B.add_mesh(_box(Vector3(0.12, 0.01, 5.0)), Transform3D(basis, Vector3(q.x, 0.05, q.y) + basis * Vector3(-7.0 + k * 2.8, 0, -2.0)), stripe)
+				for k in 5:
+					if rng.randf() < 0.65:
+						var c := Vector3(q.x, 0, q.y) + basis * Vector3(-5.6 + k * 2.8, 0, -2.0)
+						B.car(Maps.CIVS[rng.randi() % 6], c.x, c.z, yaw + PI / 2.0 + rng.randf_range(-0.08, 0.08), rng.randf() < 0.3)
+			elif roll < 0.75:   # planters with trees, a bench, a lamp
+				for k in 2:
+					var c := Vector3(q.x, 0, q.y) + basis * Vector3(-3.5 + k * 7.0, 0, 0)
+					B.box(Vector3(2.4, 0.7, 2.4), concrete, c + Vector3(0, 0.35, 0), yaw)
+					B.box(Vector3(2.0, 0.05, 2.0), soil, c + Vector3(0, 0.72, 0), yaw)
+					B.oak(c.x, c.z, rng.randf_range(1.6, 2.2))
+					grid.solid(c.x - 1.3, c.z - 1.3, c.x + 1.3, c.z + 1.3, 0.8)
+				var bc := Vector3(q.x, 0, q.y) + basis * Vector3(0, 0, 2.2)
+				B.box(Vector3(1.8, 0.08, 0.5), crate, bc + Vector3(0, 0.45, 0), yaw)
+				B.box(Vector3(1.8, 0.45, 0.08), crate, bc + Vector3(0, 0.7, 0) + basis * Vector3(0, 0, 0.22), yaw)
+				_lamp(B, Vector2(q.x, q.y) + Vector2(basis.x.x, basis.x.z) * 6.5, yaw, metal, glow)
+			else:               # wartime corner: a sandbag arc, crates, sometimes a burnt car
+				for k in 7:
+					var a := -0.9 + k * 0.3
+					var c := Vector3(q.x, 0, q.y) + basis * Vector3(cos(a) * 3.2, 0, sin(a) * 3.2)
+					B.box(Vector3(0.9, 0.5, 0.45), sand, c + Vector3(0, 0.25, 0), yaw + a + PI / 2.0)
+					B.box(Vector3(0.9, 0.45, 0.45), sand, c + Vector3(0, 0.72, 0), yaw + a + PI / 2.0 + 0.2)
+				grid.solid(q.x - 3.5, q.y - 3.5, q.x + 3.5, q.y + 3.5, 1.0)
+				for k in rng.randi_range(2, 4):
+					var c := Vector3(q.x, 0, q.y) + basis * Vector3(rng.randf_range(-6, -3), 0, rng.randf_range(-2, 2))
+					var s := rng.randf_range(0.9, 1.4)
+					B.box(Vector3(s, s * 0.8, s), crate, c + Vector3(0, s * 0.4, 0), rng.randf() * PI)
+				if rng.randf() < 0.5:
+					var c := Vector3(q.x, 0, q.y) + basis * Vector3(7.0, 0, 0)
+					B.car(Maps.CIVS[rng.randi() % 6], c.x, c.z, rng.randf() * TAU, true)
+		z += step
+	return placed
+
+## every [x, z] pair and {x, z} point in a map definition (mission points, the beachhead), except its region and fleet
+static func _points(v, out: Array[Vector2]) -> void:
+	if v is Dictionary:
+		if v.has("x") and v.has("z"): out.append(Vector2(float(v.x), float(v.z)))
+		for k in v:
+			if k in ["region", "fleet", "osm", "name", "seed"]: continue
+			_points(v[k], out)
+	elif v is Array:
+		if v.size() in [2, 3] and (v[0] is float or v[0] is int) and (v[1] is float or v[1] is int): out.append(Vector2(float(v[0]), float(v[1])))
+		else:
+			for e in v: _points(e, out)
+
+static func _plane(s: Vector2) -> PlaneMesh:
+	var p := PlaneMesh.new(); p.size = s; return p
+
 static func _box(s: Vector3) -> BoxMesh:
 	var b := BoxMesh.new(); b.size = s; return b
 

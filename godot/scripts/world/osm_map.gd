@@ -8,6 +8,8 @@ extends RefCounted
 
 static var _data := {}
 static var _mats := {}
+static var facade_mat: ShaderMaterial      # the buildings' materials, for the see-through (see_through_at)
+static var roof_mat: ShaderMaterial
 
 static func data(path: String) -> Dictionary:
 	if not _data.has(path):
@@ -111,17 +113,25 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 
 	# parks, with trees (dense inside the playable region, sparse outside)
 	var grass := SurfaceTool.new(); grass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var curbs := SurfaceTool.new(); curbs.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for pk in D.parks:
 		var p := poly(pk.p)
 		if not _flat(grass, p, 0.015, Color.WHITE): continue
 		var bb := Rect2(p[0], Vector2.ZERO)
 		for v in p: bb = bb.expand(v)
 		var inside := rect.intersects(bb)
+		if inside:      # a stone curb around the lawn, so grass doesn't end in a straight cut against the paving
+			for i in p.size():
+				var a := p[i]; var b := p[(i + 1) % p.size()]
+				var e := b - a; if e.length() < 0.3: continue
+				var nrm := Vector2(-e.y, e.x).normalized() * 0.18
+				_quad(curbs, a - nrm, b - nrm, b + nrm, a + nrm, 0.09)
 		var trees := int(bb.get_area() / (180.0 if inside else 900.0))
 		for t in mini(trees, 120):
 			var q := Vector2(rng.randf_range(bb.position.x, bb.end.x), rng.randf_range(bb.position.y, bb.end.y))
 			if Geometry2D.is_point_in_polygon(q, p): B.oak(q.x, q.y, rng.randf_range(2.4, 3.6))
 	_add(root, grass, Paint.ground("grass", 10.0), false)
+	_add(root, curbs, Paint.flat("#a8a49a", 0.9), false)
 
 	# streets: ribbons along the center lines, footpaths paler; yellow center lines on the big ones
 	var asphalt := SurfaceTool.new(); asphalt.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -191,9 +201,11 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 		if rect.intersects(bb) and mh < 3.0:
 			n_in += 1
 			fill(grid, p, func(k): grid.block[k] = 1; grid.hgt[k] = maxf(grid.hgt[k], h))
-	var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/facade.gdshader")
-	_add(root, walls, fm, true)
-	_add(root, roofs, _facade_mat("roof"), true)
+	facade_mat = ShaderMaterial.new(); facade_mat.shader = load("res://shaders/facade.gdshader")
+	roof_mat = ShaderMaterial.new(); roof_mat.shader = load("res://shaders/roof.gdshader")
+	roof_mat.set_shader_parameter("gravel", Paint.texture("gravel"))
+	_add(root, walls, facade_mat, true)
+	_add(root, roofs, roof_mat, true)
 	_add(root, piers, Paint.ground("concrete", 8.0), true)
 
 	# parked and burnt-out cars along the streets of the region
@@ -204,6 +216,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 		var q := a.lerp(b, rng.randf_range(0.2, 0.8)) + Vector2(-d.y, d.x) * side * (w / 2.0 - 1.4)
 		if grid.walkable(q.x, q.y): B.car(Maps.CIVS[rng.randi() % 6], q.x, q.y, atan2(-d.y, d.x) + (PI if side < 0 else 0.0), rng.randf() < 0.3)
 	StreetDetails.build(D, B, grid, rect, rng)
+	var filled := StreetDetails.open_ground(D, def, B, grid, rect, rng)
 	B.commit()
 	grid.build_wide()
 
@@ -212,7 +225,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	var F: Dictionary = def.fob
 	built.def = def; built.grid = grid; built.fob = Vector3(F.x, 0, F.z); built.fob_r = F.r
 	built.fleet = Maps.build_fleet(def, root)
-	print("OSM map %s: %d buildings drawn, %d in the region, %d roads, grid %dx%d" % [def.name, D.buildings.size(), n_in, D.roads.size(), grid.w, grid.h])
+	print("OSM map %s: %d buildings drawn, %d in the region, %d roads, %d open spots filled, grid %dx%d" % [def.name, D.buildings.size(), n_in, D.roads.size(), filled, grid.w, grid.h])
 	return built
 
 static func _quad(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2, y: float) -> void:
@@ -328,6 +341,12 @@ static func _roof_stuff(B: SceneryBuilder, p: PackedVector2Array, bb: Rect2, are
 	elif area > 150.0 and rng.randf() < 0.6:   # stair bulkhead
 		var q: Vector2 = spot.call(2.0)
 		if q.x != INF: B.box(Vector3(3.0, 2.8, 3.0), Paint.flat("#7a6e62", 0.9), Vector3(q.x, h + 1.4, q.y))
+
+## buildings between the camera and focus turn see-through within radius r (0: off)
+static func see_through_at(cam: Vector3, focus: Vector3, r: float) -> void:
+	for m in [facade_mat, roof_mat]:
+		if m:
+			m.set_shader_parameter("cut_cam", cam); m.set_shader_parameter("cut_focus", focus); m.set_shader_parameter("cut_r", r)
 
 static func _add(root: Node3D, st: SurfaceTool, mat: Material, shadows: bool) -> void:
 	var mesh := st.commit()

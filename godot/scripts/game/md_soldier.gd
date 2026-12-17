@@ -31,6 +31,8 @@ func build(_skin := "", is_civ := false, _shirt := "", _trousers := "") -> void:
 			if m:
 				var d := m.duplicate() as StandardMaterial3D; d.metallic = 0.0; d.roughness = 0.9; d.metallic_specular = 0.2
 				if clothes: d.albedo_texture = clothes
+				else:     # no two Marines quite alike: gear and uniform a shade lighter or darker, warmer or cooler
+					var v := randf_range(0.9, 1.06); d.albedo_color = Color(v * randf_range(0.97, 1.03), v, v * randf_range(0.95, 1.02))
 				mi.set_surface_override_material(k, d)
 	body.scale = Vector3.ONE * (1.8 / HEIGHT) * randf_range(0.96, 1.04)
 	body.rotation.y = PI / 2.0
@@ -46,8 +48,24 @@ func build(_skin := "", is_civ := false, _shirt := "", _trousers := "") -> void:
 			[Vector3(0.05, 0.13, 0.04), Vector3(0.06, -0.09, 0)], [Vector3(0.09, 0.05, 0.04), Vector3(0.05, 0.06, 0)], [Vector3(0.035, 0.1, 0.035), Vector3(-0.02, -0.07, 0)]]:
 		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = part[0]; mi.mesh = bm; mi.material_override = black; mi.position = part[1]; rifle.add_child(mi)
 
-func make_medic() -> void: pass
-func make_leader() -> void: pass
+func make_medic() -> void: _helmet_band(Color("#e8e6de"))
+func make_leader() -> void: _helmet_band(Color("#d9a83a"))
+
+## a band around the helmet (leader: gold, medic: white), riding on the head bone
+func _helmet_band(col: Color) -> void:
+	if civ or skel == null: return
+	var head := "back_mid_head" if bones.has("back_mid_head") else ""
+	if head == "": return
+	var att := BoneAttachment3D.new(); att.bone_name = head; skel.add_child(att)
+	var rest := skel.get_bone_global_rest(bones[head][0])
+	var ring := MeshInstance3D.new(); var t := TorusMesh.new(); t.inner_radius = 0.52; t.outer_radius = 0.68; t.rings = 12; t.ring_segments = 4
+	ring.mesh = t
+	var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.6; m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = 0.25
+	ring.material_override = m
+	# in model space: level, around the helmet a little under its top; expressed in the head bone's frame
+	var at := Vector3(rest.origin.x, HEIGHT - 0.62, rest.origin.z + 0.05)
+	ring.transform = rest.affine_inverse() * Transform3D(Basis.from_scale(Vector3(1.0, 0.6, 1.15)), at)
+	att.add_child(ring)
 func fire() -> void: recoil = 0.0 if civ else 1.0
 
 ## turn a bone about an axis given in model space (X: left, Y: up, Z: forward), on top of its rest pose
