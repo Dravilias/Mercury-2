@@ -20,12 +20,59 @@ func r(a: float, b: float) -> float: return rng.randf_range(a, b)
 func chance(p: float) -> bool: return rng.randf() < p
 
 # ---------- batching
+# Simple shapes (boxes, planes, cylinders, spheres) of any size become one shared unit mesh scaled by the transform,
+# and every copy with the same shape and material is one instance of a MultiMesh. Merging them into big meshes
+# instead read every piece back from the GPU (slow map loads). Other meshes are still merged per material.
+var _inst := {}             # [unit mesh, material] -> Array[Transform3D]
+static var _units := {}
+
+static func _unit_of(mesh: PrimitiveMesh) -> Array:      # [unit mesh, scale] or [] if the shape is not handled
+	var key: String; var scale := Vector3.ONE; var make: Callable
+	if mesh is BoxMesh:
+		key = "box"; scale = (mesh as BoxMesh).size
+		make = func(): var b := BoxMesh.new(); b.size = Vector3.ONE; return b
+	elif mesh is PlaneMesh and (mesh as PlaneMesh).orientation == PlaneMesh.FACE_Y and (mesh as PlaneMesh).subdivide_width == 0:
+		key = "plane"; var sz := (mesh as PlaneMesh).size; scale = Vector3(sz.x, 1, sz.y)
+		make = func(): var pl := PlaneMesh.new(); pl.size = Vector2.ONE; return pl
+	elif mesh is CylinderMesh:
+		var c := mesh as CylinderMesh
+		var base := maxf(c.bottom_radius, c.top_radius)
+		if base <= 0.0: return []
+		var tr := snappedf(c.top_radius / base, 0.05); var br := snappedf(c.bottom_radius / base, 0.05)
+		key = "cyl_%s_%s_%d" % [tr, br, c.radial_segments]; scale = Vector3(base, c.height, base)
+		var seg := c.radial_segments
+		make = func(): var u := CylinderMesh.new(); u.top_radius = tr; u.bottom_radius = br; u.height = 1.0; u.radial_segments = seg; return u
+	elif mesh is SphereMesh:
+		var sp := mesh as SphereMesh
+		if sp.radius <= 0.0: return []
+		var hr := snappedf(sp.height / (2.0 * sp.radius), 0.05)
+		key = "sph_%s_%d_%d" % [hr, sp.radial_segments, sp.rings]; scale = Vector3.ONE * sp.radius
+		var rs := sp.radial_segments; var rg := sp.rings
+		make = func(): var u := SphereMesh.new(); u.radius = 1.0; u.height = 2.0 * hr; u.radial_segments = rs; u.rings = rg; return u
+	else: return []
+	if not _units.has(key): _units[key] = make.call()
+	return [_units[key], scale]
+
 func add_mesh(mesh: Mesh, xf: Transform3D, mat: Material = null) -> void:
+	if mesh is PrimitiveMesh:
+		var u := _unit_of(mesh)
+		if not u.is_empty():
+			var m: Material = mat if mat else mesh.surface_get_material(0)
+			var key := [u[0], m]
+			if not _inst.has(key): _inst[key] = []
+			_inst[key].append(Transform3D(xf.basis * Basis.from_scale(u[1]), xf.origin))
+			return
 	for s in mesh.get_surface_count():
 		var m: Material = mat if mat else mesh.surface_get_material(s)
 		if not _batches.has(m):
 			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); _batches[m] = st
 		_batches[m].append_from(mesh, s, xf)
+
+## a whole mesh with its own surface materials (car parts) as an instance
+func add_instance(mesh: Mesh, xf: Transform3D) -> void:
+	var key := [mesh, null]
+	if not _inst.has(key): _inst[key] = []
+	_inst[key].append(xf)
 
 func commit() -> void:
 	for m in _batches:
@@ -35,6 +82,16 @@ func commit() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(mi)
 	_batches.clear()
+	for key in _inst:
+		var xs: Array = _inst[key]
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = key[0]
+		mm.instance_count = xs.size()
+		for i in xs.size(): mm.set_instance_transform(i, xs[i])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
+		if key[1]: mi.material_override = key[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		root.add_child(mi)
+	_inst.clear()
 
 # a ground-level plane (not batched: each has its own texture scale), lying on y
 func ground(w: float, d: float, mat: Material, x: float, z: float, y := 0.0) -> void:
@@ -47,9 +104,21 @@ func flat_strip(w: float, d: float, mat: Material, x: float, z: float, y: float)
 	var pm := PlaneMesh.new(); pm.size = Vector2(w, d)
 	add_mesh(pm, Transform3D(Basis(), Vector3(x, y, z)), mat)
 
+## shared unit meshes, scaled by the transform: making a new mesh per prop is what made maps load slowly with a
+## real renderer (every new mesh is a GPU resource), so each shape exists once
+static var _unit := {}
+static func unit_box() -> BoxMesh:
+	if not _unit.has("box"): var b := BoxMesh.new(); b.size = Vector3.ONE; _unit["box"] = b
+	return _unit["box"]
+static func unit_sphere() -> SphereMesh:     # radius 0.5, low-poly (tree crowns)
+	if not _unit.has("sphere"): var sp := SphereMesh.new(); sp.radius = 0.5; sp.height = 1.0; sp.radial_segments = 5; sp.rings = 3; _unit["sphere"] = sp
+	return _unit["sphere"]
+static func unit_trunk() -> CylinderMesh:    # 1 m tall, tapering like a trunk
+	if not _unit.has("trunk"): var c := CylinderMesh.new(); c.top_radius = 0.26; c.bottom_radius = 0.4; c.height = 1.0; c.radial_segments = 6; _unit["trunk"] = c
+	return _unit["trunk"]
+
 func box(size: Vector3, mat: Material, pos: Vector3, yaw := 0.0) -> void:
-	var bm := BoxMesh.new(); bm.size = size
-	add_mesh(bm, Transform3D(Basis(Vector3.UP, yaw), pos), mat)
+	add_mesh(unit_box(), Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(size), pos), mat)
 
 # a box whose four walls each show the whole texture once (windows and door), top and bottom plain
 static func _walls_mesh(w: float, h: float, d: float) -> ArrayMesh:
@@ -119,11 +188,10 @@ func oak(x: float, z: float, rad := 3.0) -> void:
 	var kind := rng.randi() % 3
 	var pal: Array = LEAVES[rng.randi() % LEAVES.size()]
 	var trunk_h: float = [2.6, 3.8, 2.2][kind] * r(0.9, 1.15)
-	var trunk := CylinderMesh.new(); trunk.top_radius = 0.26; trunk.bottom_radius = 0.4; trunk.height = trunk_h; trunk.radial_segments = 6
-	add_mesh(trunk, Transform3D(Basis(Vector3.FORWARD, r(-0.05, 0.05)), Vector3(x, trunk_h / 2.0, z)), Paint.flat(["#6f604a", "#9a907c", "#5e5244"][kind]))
+	add_mesh(unit_trunk(), Transform3D(Basis(Vector3.FORWARD, r(-0.05, 0.05)) * Basis.from_scale(Vector3(1, trunk_h, 1)), Vector3(x, trunk_h / 2.0, z)), Paint.flat(["#6f604a", "#9a907c", "#5e5244"][kind]))
 	var n: int = [6, 5, 4][kind]
 	for i in n:
-		var s := SphereMesh.new(); var rr := rad * r(0.55, 0.85); s.radius = rr; s.height = rr * 2.0; s.radial_segments = 5; s.rings = 3
+		var rr := rad * r(0.55, 0.85)
 		var off := Vector3(r(-0.6, 0.6) * rad, r(0, 0.8) * rad, r(-0.6, 0.6) * rad)
 		var sc := Vector3.ONE
 		match kind:
@@ -131,7 +199,7 @@ func oak(x: float, z: float, rad := 3.0) -> void:
 			2: off.x *= 0.45; off.z *= 0.45; off.y = (float(i) / n) * rad * 1.6; sc = Vector3(0.8, 1.1, 0.8)   # linden: stacked, narrow
 		var col := Color(pal[i % 2])
 		if off.y < rad * 0.35: col = col.darkened(0.18)
-		add_mesh(s, Transform3D(Basis(Vector3.UP, r(0, TAU)).scaled(sc), Vector3(x, trunk_h + 0.8 + off.y, z) + Vector3(off.x, 0, off.z)), Paint.flat(col.to_html(false)))
+		add_mesh(unit_sphere(), Transform3D(Basis(Vector3.UP, r(0, TAU)).scaled(sc * rr * 2.0), Vector3(x, trunk_h + 0.8 + off.y, z) + Vector3(off.x, 0, off.z)), Paint.flat(col.to_html(false)))
 
 func lamp(x: float, z: float, side: float) -> void:
 	var metal := Paint.flat("#55595c", 0.6)
@@ -163,19 +231,29 @@ func power_line(z: float, ax: float, bx: float, skip: Callable) -> void:
 	var mi := MeshInstance3D.new(); mi.mesh = wire; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)
 
 ## a parked or burnt-out city car from the model library: merged into the scenery and an obstacle
+## a model's parts once: [mesh with its materials set on the surfaces (and a burnt copy), transform in the model]
+static var _car_parts := {}
+static func _parts(model: String) -> Array:
+	if not _car_parts.has(model):
+		var inst: Node3D = Models.instance(model)
+		var parts: Array = []
+		for mi in Models.meshes_of(inst):
+			var m: Mesh = mi.mesh.duplicate(); var burnt: Mesh = mi.mesh.duplicate()
+			for s in m.get_surface_count():
+				m.surface_set_material(s, mi.get_active_material(s)); burnt.surface_set_material(s, Models.burnt(mi.get_active_material(s)))
+			parts.append([m, burnt, Models.local_xform(inst, mi)])
+		inst.free()
+		_car_parts[model] = parts
+	return _car_parts[model]
+
+## a parked or burnt-out city car from the model library: instanced, and an obstacle
 func car(model: String, x: float, z: float, yaw: float, wreck := false) -> void:
-	var inst: Node3D = Models.instance(model)
-	inst.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, 0, z))
+	var base := Transform3D(Basis(Vector3.UP, yaw), Vector3(x, 0, z))
 	var aabb := AABB(); var first := true
-	for mi in Models.meshes_of(inst):
-		var xf: Transform3D = inst.transform * Models.local_xform(inst, mi)
-		for s in mi.mesh.get_surface_count():
-			var mat: Material = mi.get_active_material(s)
-			if wreck: mat = Models.burnt(mat)
-			if not _batches.has(mat):
-				var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); _batches[mat] = st
-			_batches[mat].append_from(mi.mesh, s, xf)
-		var bb: AABB = xf * mi.mesh.get_aabb()
+	for part in _parts(model):
+		var mesh: Mesh = part[1] if wreck else part[0]
+		var xf: Transform3D = base * (part[2] as Transform3D)
+		add_instance(mesh, xf)
+		var bb: AABB = xf * mesh.get_aabb()
 		aabb = bb if first else aabb.merge(bb); first = false
-	inst.free()
 	grid.solid(aabb.position.x, aabb.position.z, aabb.end.x, aabb.end.z, aabb.end.y)

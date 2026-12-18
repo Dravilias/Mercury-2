@@ -91,6 +91,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	var rng := RandomNumberGenerator.new(); rng.seed = def.seed
 	var rect := Rect2(r[0], r[1], r[2] - r[0], r[3] - r[1])
 
+	var _t0 := Time.get_ticks_msec()
 	# water everywhere, then the land
 	var sea := ShaderMaterial.new(); sea.shader = load("res://shaders/water.gdshader")
 	B.ground(14000, 14000, sea, 0, 0, -0.6)
@@ -134,6 +135,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 				B.box(Vector3(0.08, 1.1, 0.08), rail, Vector3(q.x, 0.55, q.y))
 				t += 3.0
 
+	if Game.args.has("timing"): print("  TIMING %-28s %d ms" % ["land+rails", Time.get_ticks_msec() - _t0]); _t0 = Time.get_ticks_msec()
 	# parks, with trees (dense inside the playable region, sparse outside)
 	var grass := SurfaceTool.new(); grass.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var curbs := SurfaceTool.new(); curbs.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -156,6 +158,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	_add(root, grass, Paint.ground("grass", 10.0), false)
 	_add(root, curbs, Paint.flat("#a8a49a", 0.9), false)
 
+	if Game.args.has("timing"): print("  TIMING %-28s %d ms" % ["parks", Time.get_ticks_msec() - _t0]); _t0 = Time.get_ticks_msec()
 	# streets: ribbons along the center lines, footpaths paler; yellow center lines on the big ones
 	var asphalt := SurfaceTool.new(); asphalt.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var paths := SurfaceTool.new(); paths.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -186,6 +189,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	_add(root, paths, Paint.ground("sidewalk", 10.0), false)
 	_add(root, lines, Paint.flat("#e8c33a", 0.8), false)
 
+	if Game.args.has("timing"): print("  TIMING %-28s %d ms" % ["streets", Time.get_ticks_msec() - _t0]); _t0 = Time.get_ticks_msec()
 	# buildings at their real heights, with a facade family each (brick walk-up, stone office, glass curtain wall, grid
 	# tower, warehouse); the ones in the region are obstacles (and roofs for line of sight)
 	var walls := SurfaceTool.new(); walls.begin(Mesh.PRIMITIVE_TRIANGLES); walls.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
@@ -238,6 +242,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	_add(root, roofs, roof_mat, true)
 	_add(root, piers, Paint.ground("concrete", 8.0), true)
 
+	if Game.args.has("timing"): print("  TIMING %-28s %d ms" % ["buildings", Time.get_ticks_msec() - _t0]); _t0 = Time.get_ticks_msec()
 	# parked and burnt-out cars along the streets of the region
 	# lines of cars along the curbs, like a city abandoned mid-day: both curbs on wide streets, one on narrow ones
 	# (so armor still gets through), gaps here and there; a quarter of them burnt out, some still burning
@@ -259,17 +264,22 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 						parked += 1
 						if wreck and rng.randf() < 0.3: fires.append(Vector3(q.x, 0.5, q.y))      # some wrecks still burn
 				t += rng.randf_range(5.8, 7.0)
+	if Game.args.has("timing"): print("  TIMING %-28s %d ms" % ["cars", Time.get_ticks_msec() - _t0]); _t0 = Time.get_ticks_msec()
 	StreetDetails.build(D, B, grid, rect, rng)
 	var filled := 0 if Game.args.has("noprops") else StreetDetails.open_ground(D, def, B, grid, rect, rng)      # --noprops: without them (tests)
+	if Game.args.has("timing"): print("  TIMING %-28s %d ms" % ["street details+open ground", Time.get_ticks_msec() - _t0]); _t0 = Time.get_ticks_msec()
 	if def.has("ferry_slip") and def.fleet.has("ferry"): _ferry_slip(B, def)
 	B.commit()
+	if Game.args.has("timing"): print("  TIMING %-28s %d ms" % ["commit batches", Time.get_ticks_msec() - _t0]); _t0 = Time.get_ticks_msec()
 	grid.build_wide()
 
+	if Game.args.has("timing"): print("  TIMING %-28s %d ms" % ["build_wide", Time.get_ticks_msec() - _t0]); _t0 = Time.get_ticks_msec()
 	_landmarks(D, root)
 	var built := Maps.Built.new()
 	var F: Dictionary = def.fob
 	built.fires = fires
 	built.def = def; built.grid = grid; built.fob = Vector3(F.x, 0, F.z); built.fob_r = F.r
+	if Game.args.has("timing"): print("  TIMING %-28s %d ms" % ["landmarks", Time.get_ticks_msec() - _t0]); _t0 = Time.get_ticks_msec()
 	built.fleet = Maps.build_fleet(def, root)
 	print("OSM map %s: %d buildings drawn, %d in the region, %d roads, %d open spots filled, %d kit modules, grid %dx%d" % [def.name, D.buildings.size(), n_in, D.roads.size(), filled, kit.count, grid.w, grid.h])
 	return built

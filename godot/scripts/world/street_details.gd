@@ -302,8 +302,11 @@ static func _points(v, out: Array[Vector2]) -> void:
 static func _plane(s: Vector2) -> PlaneMesh:
 	var p := PlaneMesh.new(); p.size = s; return p
 
-static func _box(s: Vector3) -> BoxMesh:
-	var b := BoxMesh.new(); b.size = s; return b
+static var _boxes := {}
+static func _box(s: Vector3) -> BoxMesh:      # one mesh per size (rubble sizes are rounded to 10 cm)
+	var k := Vector3i(roundi(s.x * 10.0), roundi(s.y * 10.0), roundi(s.z * 10.0))
+	if not _boxes.has(k): var b := BoxMesh.new(); b.size = Vector3(k) / 10.0; _boxes[k] = b
+	return _boxes[k]
 
 static func _cyl(B: SceneryBuilder, q: Vector2, r: float, h: float, mat: Material) -> void:
 	var c := CylinderMesh.new(); c.top_radius = r * 0.9; c.bottom_radius = r; c.height = h; c.radial_segments = 6
