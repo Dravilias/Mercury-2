@@ -10,6 +10,7 @@ static var _data := {}
 static var _mats := {}
 static var facade_mat: ShaderMaterial      # the buildings' materials, for the see-through (see_through_at)
 static var roof_mat: ShaderMaterial
+static var kit_ref: KitBuildings          # the map's kit buildings, for the see-through
 
 static func data(path: String) -> Dictionary:
 	if not _data.has(path):
@@ -232,7 +233,8 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	roof_mat = ShaderMaterial.new(); roof_mat.shader = load("res://shaders/roof.gdshader")
 	roof_mat.set_shader_parameter("gravel", Paint.texture("gravel"))
 	_add(root, walls, facade_mat, true)
-	if kit.ok(): kit.commit(root)
+	if kit.ok(): kit.commit(root); kit_ref = kit
+	else: kit_ref = null
 	_add(root, roofs, roof_mat, true)
 	_add(root, piers, Paint.ground("concrete", 8.0), true)
 
@@ -485,6 +487,7 @@ static func see_through_at(cam: Vector3, focus: Vector3, r: float) -> void:
 	for m in [facade_mat, roof_mat]:
 		if m:
 			m.set_shader_parameter("cut_cam", cam); m.set_shader_parameter("cut_focus", focus); m.set_shader_parameter("cut_r", r)
+	if kit_ref: kit_ref.see_through(cam, focus, r)
 
 ## a fire escape on the longest wall of a brick walk-up: a landing at every floor from the second up, railings,
 ## and the ladders between them (iron, black)

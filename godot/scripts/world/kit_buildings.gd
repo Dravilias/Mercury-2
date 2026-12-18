@@ -126,6 +126,9 @@ func _put(name: String, xf: Transform3D) -> void:
 ## one MultiMesh per module type and 200 m tile, each drawn only within 500 m of the camera: close up the kit,
 ## farther away the procedural facade underneath (cheap level of detail)
 const TILE := 200.0
+var by_tile := {}          # tile -> [[MultiMesh, transforms], ...] (for the see-through)
+var hidden: Array = []     # [MultiMesh, index, transform] hidden right now
+var last_focus := Vector3.INF
 const SHOW_WITHIN := 500.0
 
 func commit(root: Node3D) -> void:
@@ -140,8 +143,37 @@ func commit(root: Node3D) -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = meshes[key[0]][0]
 		mm.instance_count = xs.size()
 		for i in xs.size(): mm.set_instance_transform(i, xs[i])
+		if not by_tile.has(key[1]): by_tile[key[1]] = []
+		by_tile[key[1]].append([mm, xs])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		mi.visibility_range_end = SHOW_WITHIN; mi.visibility_range_end_margin = 40.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		root.add_child(mi)
+
+## the see-through for kit walls: modules inside the cut (the same cylinder from the camera toward its focus as
+## shaders/cut.gdshaderinc) are hidden, so the procedural wall behind them shows its checker; restored once the
+## camera looks elsewhere. Only the tiles around the focus are checked, and only when the focus has moved.
+func see_through(cam: Vector3, focus: Vector3, r: float) -> void:
+	if focus.distance_to(last_focus) < 1.5 and r > 0.0: return
+	last_focus = focus
+	for h in hidden: (h[0] as MultiMesh).set_instance_transform(h[1], h[2])
+	hidden.clear()
+	if r <= 0.0: return
+	var d := focus - cam; var L := d.length()
+	if L < 1.0: return
+	var dir := d / L
+	var t0 := Vector2i(floori((focus.x - r) / TILE), floori((focus.z - r) / TILE))
+	var t1 := Vector2i(floori((focus.x + r) / TILE), floori((focus.z + r) / TILE))
+	for tx in range(t0.x - 1, t1.x + 2):
+		for tz in range(t0.y - 1, t1.y + 2):
+			for e in by_tile.get(Vector2i(tx, tz), []):
+				var mm: MultiMesh = e[0]; var xs: Array = e[1]
+				for i in xs.size():
+					var o: Vector3 = (xs[i] as Transform3D).origin + Vector3(0, 1.5, 0)
+					var t := (o - cam).dot(dir)
+					if t < 1.0 or t > L - 4.0: continue
+					var rad := r * lerpf(0.45, 1.0, clampf(t / L, 0.0, 1.0))
+					if ((o - cam) - dir * t).length() < rad:
+						hidden.append([mm, i, xs[i]])
+						mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), o))
