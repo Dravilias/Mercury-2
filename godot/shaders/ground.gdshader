@@ -35,7 +35,7 @@ void fragment() {
 	if (mode == 0) {
 		float big = fbm(wp * 0.025);
 		float mid = fbm(wp * 0.11 + 3.7);
-		c = mix(lin(vec3(0.33, 0.38, 0.21)), lin(vec3(0.43, 0.46, 0.26)), smoothstep(0.3, 0.7, big));
+		c = mix(lin(vec3(0.29, 0.35, 0.20)), lin(vec3(0.37, 0.41, 0.24)), smoothstep(0.3, 0.7, big));
 		c = mix(c, lin(vec3(0.53, 0.51, 0.33)), smoothstep(0.62, 0.8, mid) * 0.5);          // dry streaks
 		float earth = smoothstep(0.74, 0.8, fbm(wp * 0.06 + 11.0));
 		c = mix(c, lin(vec3(0.38, 0.31, 0.22)), earth * 0.7);                                  // bare earth

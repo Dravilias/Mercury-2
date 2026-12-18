@@ -81,7 +81,7 @@ static func _facade_mat(kind: String) -> StandardMaterial3D:
 
 const LOW_COLS := ["#b59a7a", "#a2684e", "#c8b89a", "#8e7a66", "#b8a58e", "#9c5a44", "#cfc5b2", "#a89c8a"]
 const TOWER_COLS := ["#c9ccd0", "#a9b2bb", "#d6d2c8", "#8f9aa3", "#b8b0a2", "#c2c7cc"]
-const ROOF_COLS := ["#5a5652", "#6a645c", "#4e4c4a", "#76706a"]
+const ROOF_COLS := ["#a09d96", "#8f8c86", "#a8a59d", "#7a7772", "#9c958a", "#b0aea7"]     # membrane, tar, white roofing
 
 static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	var D := data(def.osm)

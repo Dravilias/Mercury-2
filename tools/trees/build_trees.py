@@ -19,7 +19,7 @@ KINDS = {
     "locust":  dict(th=3.4, tr=0.2, nb=5, cr=3.2, ch=3.8, nc=38, cs=0.72, flat=0.75, seed=13),
     "young":   dict(th=2.2, tr=0.12, nb=3, cr=1.5, ch=3.2, nc=16, cs=0.62, flat=1.2, seed=21),
 }
-COLORS = {"Bark": (0.16, 0.13, 0.10), "LeafDark": (0.06, 0.12, 0.03), "LeafLight": (0.13, 0.22, 0.05)}
+COLORS = {"Bark": (0.16, 0.13, 0.10), "LeafDark": (0.05, 0.10, 0.03), "LeafLight": (0.10, 0.17, 0.05)}
 
 def mat(name):
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)

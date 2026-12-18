@@ -513,17 +513,25 @@ func _spire_shots(base: String) -> void:
 		[150.0, home.lerp(sp, 0.6), 30.0, "street"], [200.0, sp, 160.0, "after"]]
 	for p in plan:
 		await _until(p[0] - 0.5)
-		rig.target = p[1]; rig.dist = p[2]; rig.dist_t = p[2]
+		rig.target = _on_action(p[1]); rig.dist = p[2]; rig.dist_t = p[2]
 		await _until(p[0])
 		await _shot("%s_%s.png" % [base, p[3]])
 	if Game.args.has("shotsonly"): get_tree().quit()
+
+## test screenshots: look where our ground units near the planned point are (the plan was written for the old camera
+## and often framed empty ground)
+func _on_action(at: Vector3) -> Vector3:
+	var c := Vector3.ZERO; var n := 0
+	for u in company.units:
+		if u.alive and u.kind != "heli" and u.position.distance_to(at) < 150.0: c += u.position; n += 1
+	return Vector3(c.x / n, 0, c.z / n) if n > 0 else at
 
 func _battery_shots(base: String) -> void:
 	var plan := [[9.0, Vector3(-460, 0, 560), 150.0, "prep"], [26.0, Vector3(-470, 0, 540), 40.0, "lz"], [33.0, Vector3(-720, 0, 660), 60.0, "amphib"], [57.0, Vector3(-630, 0, 605), 45.0, "ashore"], [45.0, Vector3(-460, 0, 560), 70.0, "park"],
 		[90.0, Vector3(-380, 0, 720), 90.0, "ferry"], [140.0, Vector3(-420, 0, 420), 60.0, "state_st"], [200.0, Vector3(-415, 0, 350), 35.0, "bowling"]]
 	for p in plan:
 		await _until(p[0] - 0.5)
-		rig.target = p[1]; rig.dist = p[2]; rig.dist_t = p[2]
+		rig.target = _on_action(p[1]); rig.dist = p[2]; rig.dist_t = p[2]
 		await _until(p[0])
 		await _shot("%s_%s.png" % [base, p[3]])
 	if Game.args.has("shotsonly"): get_tree().quit()
@@ -534,7 +542,7 @@ func _civic_shots(base: String) -> void:
 	var plan := [[30.0, site + Vector3(0, 0, 8), 55.0, "crash"], [60.0, site + Vector3(0, 0, 60), 60.0, "push"], [190.0, site + Vector3(25, 0, 25), 45.0, "medevac"]]
 	for p in plan:
 		await _until(p[0] - 0.5)
-		rig.target = p[1]; rig.dist = p[2]; rig.dist_t = p[2]
+		rig.target = _on_action(p[1]); rig.dist = p[2]; rig.dist_t = p[2]
 		await _until(p[0])
 		await _shot("%s_%s.png" % [base, p[3]])
 	if Game.args.has("shotsonly"): get_tree().quit()
