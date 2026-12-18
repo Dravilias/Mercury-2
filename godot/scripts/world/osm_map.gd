@@ -151,6 +151,18 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 				var e := b - a; if e.length() < 0.3: continue
 				var nrm := Vector2(-e.y, e.x).normalized() * 0.18
 				_quad(curbs, a - nrm, b - nrm, b + nrm, a + nrm, 0.09)
+				# bushes along the inside of the curb, in loose groups with gaps (visual only: units walk through)
+				var inward := nrm.normalized() * (1.4 if Geometry2D.is_point_in_polygon(a.lerp(b, 0.5) + nrm.normalized() * 1.4, p) else -1.4)
+				var t := rng.randf_range(1.0, 4.0); var L := e.length()
+				while t < L - 1.0:
+					if rng.randf() < 0.55:
+						var q := a + e / L * t + inward * rng.randf_range(0.8, 1.3)
+						var rr := rng.randf_range(0.6, 1.1)
+						var green := Paint.flat(["#34492a", "#3e5530", "#2f4426"][rng.randi() % 3], 0.95)
+						B.add_mesh(SceneryBuilder.unit_sphere(), Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(rr * 2.2, rr * 1.3, rr * 2.0)), Vector3(q.x, rr * 0.5, q.y)), green)
+						if rng.randf() < 0.5:
+							B.add_mesh(SceneryBuilder.unit_sphere(), Transform3D(Basis().scaled(Vector3.ONE * rr * 1.4), Vector3(q.x + rng.randf_range(-0.8, 0.8), rr * 0.45, q.y + rng.randf_range(-0.8, 0.8))), green)
+					t += rng.randf_range(1.6, 3.2)
 		var trees := int(bb.get_area() / (180.0 if inside else 900.0))
 		for t in mini(trees, 120):
 			var q := Vector2(rng.randf_range(bb.position.x, bb.end.x), rng.randf_range(bb.position.y, bb.end.y))
