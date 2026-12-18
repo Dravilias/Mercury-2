@@ -180,26 +180,17 @@ func shop(x: float, z: float, w: float, d: float, h: float, wall: String, top: S
 		if h > 7.0: box(Vector3(p[2], 1.8, p[3]), win, Vector3(p[0], 5.6, p[1]))
 	grid.solid(x - w / 2.0, z - d / 2.0, x + w / 2.0, z + d / 2.0, h)
 
-const LEAVES := [["#3f5a2a", "#4f6b31"], ["#4a6430", "#5a7638"], ["#36502a", "#44602f"], ["#55683a", "#667a44"]]
 
-## a street or park tree, one of three kinds so rows and parks don't repeat: a broad oak, a tall London plane with a
-## pale trunk and a flat crown, or a narrow linden. Lower clumps are darker (the crown shades itself).
+## a street or park tree: one of the four models built by tools/trees/build_trees.py (oak, London plane, honey
+## locust, young tree), turned any way and sized by rad (about the crown's radius in m); drawn as instances
+const TREES := ["tree_oak", "tree_plane", "tree_locust"]
+
 func oak(x: float, z: float, rad := 3.0) -> void:
-	var kind := rng.randi() % 3
-	var pal: Array = LEAVES[rng.randi() % LEAVES.size()]
-	var trunk_h: float = [2.6, 3.8, 2.2][kind] * r(0.9, 1.15)
-	add_mesh(unit_trunk(), Transform3D(Basis(Vector3.FORWARD, r(-0.05, 0.05)) * Basis.from_scale(Vector3(1, trunk_h, 1)), Vector3(x, trunk_h / 2.0, z)), Paint.flat(["#6f604a", "#9a907c", "#5e5244"][kind]))
-	var n: int = [6, 5, 4][kind]
-	for i in n:
-		var rr := rad * r(0.55, 0.85)
-		var off := Vector3(r(-0.6, 0.6) * rad, r(0, 0.8) * rad, r(-0.6, 0.6) * rad)
-		var sc := Vector3.ONE
-		match kind:
-			1: off.y *= 0.5; off.x *= 1.25; off.z *= 1.25; sc = Vector3(1.15, 0.7, 1.15)      # plane: wide and flat
-			2: off.x *= 0.45; off.z *= 0.45; off.y = (float(i) / n) * rad * 1.6; sc = Vector3(0.8, 1.1, 0.8)   # linden: stacked, narrow
-		var col := Color(pal[i % 2])
-		if off.y < rad * 0.35: col = col.darkened(0.18)
-		add_mesh(unit_sphere(), Transform3D(Basis(Vector3.UP, r(0, TAU)).scaled(sc * rr * 2.0), Vector3(x, trunk_h + 0.8 + off.y, z) + Vector3(off.x, 0, off.z)), Paint.flat(col.to_html(false)))
+	var model: String = "tree_young" if (rad < 1.9 and chance(0.35)) else TREES[rng.randi() % TREES.size()]
+	var sc := rad / 2.6 * r(0.9, 1.1)
+	var base := Transform3D(Basis(Vector3.UP, r(0, TAU)).scaled(Vector3(sc, sc * r(0.92, 1.08), sc)), Vector3(x, 0, z))
+	for part in _parts(model):
+		add_instance(part[0], base * (part[2] as Transform3D))
 
 func lamp(x: float, z: float, side: float) -> void:
 	var metal := Paint.flat("#55595c", 0.6)

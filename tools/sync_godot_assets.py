@@ -10,6 +10,7 @@ MODELS = [
     "m1a2", "m2_bradley", "hmmwv", "stryker", "uh60m", "ah64d", "cvn69", "ddg51", "civ_ferry",
     "fa18c", "e2d", "f35c_parked", "fa18ef_flying", "a10_flying", "f16d_flying",
     "alien2_trooper", "alien2_leader", "alien2_walker", "alien2_drone", "alien2_recon", "alien2_pod", "alien2_spire", "alien2_mothership",
+    "tree_oak", "tree_plane", "tree_locust", "tree_young",
     "civ_sedan", "civ_taxi", "civ_suv", "civ_pickup", "civ_police", "civ_box_truck", "civ_ambulance", "civ_city_bus", "civ_school_bus",
 ]
 os.makedirs(DST, exist_ok=True)
