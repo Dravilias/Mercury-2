@@ -100,7 +100,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 		var p := poly(L)
 		_flat(ground, p, 0.0, Color.WHITE)
 		fill(grid, p, func(k): grid.land[k] = 1)
-	_add(root, ground, Paint.ground("concrete", 16.0), false)
+	_add(root, ground, ground_mat(1, 3.0, "#8a8882"), false)     # plazas, lots, the land between: big slabs
 	# a seawall face along the coast, so the land doesn't float
 	var wall := SurfaceTool.new(); wall.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for L in D.land:
@@ -155,13 +155,16 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 		for t in mini(trees, 120):
 			var q := Vector2(rng.randf_range(bb.position.x, bb.end.x), rng.randf_range(bb.position.y, bb.end.y))
 			if Geometry2D.is_point_in_polygon(q, p): B.oak(q.x, q.y, rng.randf_range(2.4, 3.6))
-	_add(root, grass, Paint.ground("grass", 10.0), false)
+	_add(root, grass, ground_mat(0), false)
 	_add(root, curbs, Paint.flat("#a8a49a", 0.9), false)
 
 	if Game.args.has("timing"): print("  TIMING %-28s %d ms" % ["parks", Time.get_ticks_msec() - _t0]); _t0 = Time.get_ticks_msec()
 	# streets: ribbons along the center lines, footpaths paler; yellow center lines on the big ones
 	var asphalt := SurfaceTool.new(); asphalt.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var paths := SurfaceTool.new(); paths.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var park_paths := SurfaceTool.new(); park_paths.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var park_polys: Array[PackedVector2Array] = []
+	for pk in D.parks: if pk.p.size() >= 3: park_polys.append(poly(pk.p))
 	var lines := SurfaceTool.new(); lines.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var LEVEL := {"motorway": 0.05, "trunk": 0.05, "primary": 0.045, "secondary": 0.04, "tertiary": 0.035, "residential": 0.03, "unclassified": 0.03, "service": 0.025, "pedestrian": 0.02, "footway": 0.022}
 	var car_spots: Array = []
@@ -173,6 +176,10 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 		var foot := k in ["footway", "pedestrian"]
 		var y: float = LEVEL.get(k, 0.03)
 		var st := paths if foot else asphalt
+		if foot and p.size() >= 2:      # a path through a park is gravel, not sidewalk slabs
+			var mid := p[0].lerp(p[p.size() - 1], 0.5)
+			for P in park_polys:
+				if Geometry2D.is_point_in_polygon(mid, P): st = park_paths; break
 		for i in p.size() - 1:
 			var a := p[i]; var b := p[i + 1]
 			var e := b - a; var L := e.length()
@@ -186,7 +193,8 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 			if k in ["primary", "secondary", "tertiary", "residential"] and L > 12.0 and rect.has_point(a):
 				car_spots.append([a, b, w])
 	_add(root, asphalt, Paint.ground("asphalt", 30.0), false)
-	_add(root, paths, Paint.ground("sidewalk", 10.0), false)
+	_add(root, paths, ground_mat(1, 1.5, "#93908a"), false)     # sidewalks and pedestrian streets: 1.5 m slabs
+	_add(root, park_paths, ground_mat(2, 1.0, "#8d8170"), false)
 	_add(root, lines, Paint.flat("#e8c33a", 0.8), false)
 
 	if Game.args.has("timing"): print("  TIMING %-28s %d ms" % ["streets", Time.get_ticks_msec() - _t0]); _t0 = Time.get_ticks_msec()
@@ -491,6 +499,15 @@ static func _hinterland(D: Dictionary, root: Node3D, walls: SurfaceTool, roofs: 
 		z += cell
 	_add(root, ground, Paint.ground("asphalt", 30.0), false)
 	print("hinterland: %d buildings around the data" % n_b)
+
+## ground surfaces drawn in world space (shaders/ground.gdshader): 0 grass, 1 paving slabs of `slab` m, 2 gravel
+static func ground_mat(mode: int, slab := 1.5, col := "#8a8882") -> ShaderMaterial:
+	var key := "gm_%d_%s_%s" % [mode, slab, col]
+	if not _mats.has(key):
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/ground.gdshader")
+		m.set_shader_parameter("mode", mode); m.set_shader_parameter("slab", slab); m.set_shader_parameter("base", Color(col))
+		_mats[key] = m
+	return _mats[key]
 
 ## buildings between the camera and focus turn see-through within radius r (0: off)
 static func see_through_at(cam: Vector3, focus: Vector3, r: float) -> void:
