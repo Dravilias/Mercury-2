@@ -221,13 +221,13 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 					var out := Vector3(e.y, 0, -e.x).normalized()
 					_tri(piers, Vector3(a2.x, 0.25, a2.y), Vector3(b2.x, 0.25, b2.y), Vector3(b2.x, -2.0, b2.y), out, Color(0.7, 0.7, 0.7))
 					_tri(piers, Vector3(a2.x, 0.25, a2.y), Vector3(b2.x, -2.0, b2.y), Vector3(a2.x, -2.0, a2.y), out, Color(0.7, 0.7, 0.7))
-		if near.intersects(bb) and mh < 3.0: _roof_stuff(B, p, bb, area, h, fam, rng)
+		if near.intersects(bb) and mh < 3.0: _roof_stuff(B, p, bb, area, h, fam, rng, kit if (kit.ok() and rect.intersects(bb)) else null)
 		if kit.ok() and mh < 3.0 and h < 45.0 and fam in [0, 1, 4] and rect.intersects(bb) and not Game.args.has("nokit"): kit.building(p, h, fam, rng)
 		if fam == 0 and h >= 10.0 and h < 40.0 and mh < 3.0 and rect.intersects(bb) and rng.randf() < 0.6: _fire_escape(B, p, h, rng)
 		if rect.intersects(bb) and mh < 3.0:
 			n_in += 1
 			fill(grid, p, func(k): grid.block[k] = 1; grid.hgt[k] = maxf(grid.hgt[k], h))
-	_hinterland(D, root, walls, roofs, rng)          # the city goes on past the end of the data
+	if not Game.args.has("nohinter"): _hinterland(D, root, walls, roofs, rng)          # the city goes on past the end of the data
 	facade_mat = ShaderMaterial.new(); facade_mat.shader = load("res://shaders/facade.gdshader")
 	roof_mat = ShaderMaterial.new(); roof_mat.shader = load("res://shaders/roof.gdshader")
 	roof_mat.set_shader_parameter("gravel", Paint.texture("gravel"))
@@ -347,7 +347,7 @@ static func _vf(st: SurfaceTool, v: Array, us: Array, nrm: Vector3, col: Color, 
 
 ## what stands on a roof: air-conditioning boxes, a stair bulkhead, NYC's wooden water tanks on the walk-ups and
 ## mid-rises, a mechanical floor and a mast on towers. Placed inside the footprint, merged with the scenery.
-static func _roof_stuff(B: SceneryBuilder, p: PackedVector2Array, bb: Rect2, area: float, h: float, fam: int, rng: RandomNumberGenerator) -> void:
+static func _roof_stuff(B: SceneryBuilder, p: PackedVector2Array, bb: Rect2, area: float, h: float, fam: int, rng: RandomNumberGenerator, kit: KitBuildings = null) -> void:
 	if area < 80.0: return
 	var inside := func(x: float, z: float, r: float) -> bool:
 		for o in [Vector2(r, r), Vector2(-r, r), Vector2(r, -r), Vector2(-r, -r)]:
@@ -362,6 +362,10 @@ static func _roof_stuff(B: SceneryBuilder, p: PackedVector2Array, bb: Rect2, are
 	for k in clampi(int(area / 250.0), 1, 4):
 		var q: Vector2 = spot.call(2.5)
 		if q.x == INF: continue
+		if kit:      # the kit's air-conditioning unit, scaled up to a rooftop unit
+			var sc := rng.randf_range(2.0, 3.2)
+			kit.place("Prop_ACUnit", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), Vector3(q.x, h, q.y)))
+			continue
 		var sz := Vector3(rng.randf_range(1.6, 4.0), rng.randf_range(1.0, 2.2), rng.randf_range(1.4, 3.0))
 		B.box(sz, grey if rng.randf() < 0.6 else dark, Vector3(q.x, h + sz.y / 2.0, q.y), rng.randf() * PI)
 	if fam in [0, 1, 3] and h >= 14.0 and h < 90.0 and rng.randf() < 0.4:   # water tank on legs, conical cap

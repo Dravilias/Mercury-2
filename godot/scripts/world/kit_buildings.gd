@@ -59,6 +59,7 @@ func _fix(mesh: Mesh) -> void:
 		elif n.contains("glass"):
 			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED; m.albedo_color = Color(0.16, 0.2, 0.24); m.roughness = 0.12; m.metallic = 0.3
 
+
 ## cover one building's walls (footprint p, roof height h); fam picks the style family (brick for walk-ups,
 ## metal/trim for offices)
 func building(p: PackedVector2Array, h: float, fam: int, rng: RandomNumberGenerator) -> void:
@@ -112,6 +113,9 @@ func building(p: PackedVector2Array, h: float, fam: int, rng: RandomNumberGenera
 					_put(ground, Transform3D(basis, Vector3(q.x, 0.0, q.y) + out * 0.04))
 
 func f_ok(floors: int, h: float) -> bool: return floors * 3.0 + 0.9 <= h + 1.5
+
+## a single kit piece anywhere (props: rooftop units, planters)
+func place(name: String, xf: Transform3D) -> void: _put(name, xf)
 
 func _put(name: String, xf: Transform3D) -> void:
 	if count >= MAX_MODULES: return
