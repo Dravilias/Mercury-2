@@ -53,7 +53,7 @@ static func _fix_materials(name: String, probe: Node) -> void:
 			if name.begins_with("civ_") and name != "civ_ferry":   # city cars: muted, dusty paint, so the military vehicles stand out
 				var c := m.albedo_color
 				var grey := c.r * 0.3 + c.g * 0.59 + c.b * 0.11
-				m.albedo_color = Color(lerpf(c.r, grey, 0.45), lerpf(c.g, grey, 0.45), lerpf(c.b, grey, 0.45), c.a).darkened(0.1)
+				m.albedo_color = Color(lerpf(c.r, grey, 0.25), lerpf(c.g, grey, 0.25), lerpf(c.b, grey, 0.25), c.a)
 				m.roughness = maxf(m.roughness, 0.7)
 			if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and not m.resource_name.to_lower().contains("glass"):
 				m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED

@@ -30,13 +30,13 @@ var prof := [0, 0, 0, 0]
 ## sun comes from the south and the side: faces are lit, shadows fall across the view.
 const LIGHTS := {
 	"morning": {"sun": "#ffecc8", "sun_energy": 1.8, "sky": "#9ab8e0", "ground": "#5e5640", "ambient": 0.25, "bg": "#cfd6da",
-		"sun_from": Vector3(50, 42, 60), "exposure": 0.76, "fog": [300.0, 2400.0]},
+		"sun_from": Vector3(50, 42, 60), "exposure": 0.76, "fog": [500.0, 4200.0]},
 	"golden": {"sun": "#ffd09a", "sun_energy": 1.9, "sky": "#8fb0d8", "ground": "#5e5640", "ambient": 0.24, "bg": "#d9cbb4",
-		"sun_from": Vector3(-30, 40, 70), "exposure": 0.78, "fog": [280.0, 2200.0]},
+		"sun_from": Vector3(-30, 40, 70), "exposure": 0.78, "fog": [450.0, 4000.0]},
 	"dusk": {"sun": "#ffb070", "sun_energy": 1.75, "sky": "#8a9cc4", "ground": "#4a4036", "ambient": 0.3, "bg": "#d0a890",
-		"sun_from": Vector3(-80, 38, 35), "exposure": 0.92, "fog": [250.0, 2000.0]},
+		"sun_from": Vector3(-80, 38, 35), "exposure": 0.92, "fog": [420.0, 3800.0]},
 	"haze": {"sun": "#ffe2b8", "sun_energy": 1.6, "sky": "#a8bccc", "ground": "#5e5640", "ambient": 0.27, "bg": "#c9c2b4",
-		"sun_from": Vector3(-40, 52, 50), "exposure": 0.78, "fog": [220.0, 1900.0]},
+		"sun_from": Vector3(-40, 52, 50), "exposure": 0.78, "fog": [380.0, 3500.0]},
 }
 var LIGHT: Dictionary = LIGHTS.golden
 

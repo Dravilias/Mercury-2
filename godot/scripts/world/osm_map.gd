@@ -191,6 +191,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	var roofs := SurfaceTool.new(); roofs.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var piers := SurfaceTool.new(); piers.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var near := rect.grow(500.0)
+	var kit := KitBuildings.new(def.get("style", ""))     # real modular buildings in the region, if the map has a style set
 	var n_in := 0
 	for bi in D.buildings.size():
 		var bd: Dictionary = D.buildings[bi]
@@ -221,14 +222,17 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 					_tri(piers, Vector3(a2.x, 0.25, a2.y), Vector3(b2.x, 0.25, b2.y), Vector3(b2.x, -2.0, b2.y), out, Color(0.7, 0.7, 0.7))
 					_tri(piers, Vector3(a2.x, 0.25, a2.y), Vector3(b2.x, -2.0, b2.y), Vector3(a2.x, -2.0, a2.y), out, Color(0.7, 0.7, 0.7))
 		if near.intersects(bb) and mh < 3.0: _roof_stuff(B, p, bb, area, h, fam, rng)
+		if kit.ok() and mh < 3.0 and h < 45.0 and fam in [0, 1, 4] and rect.intersects(bb) and not Game.args.has("nokit"): kit.building(p, h, fam, rng)
 		if fam == 0 and h >= 10.0 and h < 40.0 and mh < 3.0 and rect.intersects(bb) and rng.randf() < 0.6: _fire_escape(B, p, h, rng)
 		if rect.intersects(bb) and mh < 3.0:
 			n_in += 1
 			fill(grid, p, func(k): grid.block[k] = 1; grid.hgt[k] = maxf(grid.hgt[k], h))
+	_hinterland(D, root, walls, roofs, rng)          # the city goes on past the end of the data
 	facade_mat = ShaderMaterial.new(); facade_mat.shader = load("res://shaders/facade.gdshader")
 	roof_mat = ShaderMaterial.new(); roof_mat.shader = load("res://shaders/roof.gdshader")
 	roof_mat.set_shader_parameter("gravel", Paint.texture("gravel"))
 	_add(root, walls, facade_mat, true)
+	if kit.ok(): kit.commit(root)
 	_add(root, roofs, roof_mat, true)
 	_add(root, piers, Paint.ground("concrete", 8.0), true)
 
@@ -248,10 +252,10 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 				if rng.randf() < 0.62:
 					var q := a + d * t + perp * float(side) * (w / 2.0 - 1.3)
 					if grid.walkable(q.x, q.y):
-						var wreck := rng.randf() < 0.25
+						var wreck := rng.randf() < 0.1
 						B.car(Maps.CIVS[rng.randi() % Maps.CIVS.size()], q.x, q.y, atan2(-d.y, d.x) + (PI if side < 0 else 0.0) + rng.randf_range(-0.05, 0.05), wreck)
 						parked += 1
-						if wreck and rng.randf() < 0.12: fires.append(Vector3(q.x, 0.5, q.y))      # some wrecks still burn
+						if wreck and rng.randf() < 0.3: fires.append(Vector3(q.x, 0.5, q.y))      # some wrecks still burn
 				t += rng.randf_range(5.8, 7.0)
 	StreetDetails.build(D, B, grid, rect, rng)
 	var filled := 0 if Game.args.has("noprops") else StreetDetails.open_ground(D, def, B, grid, rect, rng)      # --noprops: without them (tests)
@@ -265,7 +269,7 @@ static func build(def: Dictionary, root: Node3D) -> Maps.Built:
 	built.fires = fires
 	built.def = def; built.grid = grid; built.fob = Vector3(F.x, 0, F.z); built.fob_r = F.r
 	built.fleet = Maps.build_fleet(def, root)
-	print("OSM map %s: %d buildings drawn, %d in the region, %d roads, %d open spots filled, grid %dx%d" % [def.name, D.buildings.size(), n_in, D.roads.size(), filled, grid.w, grid.h])
+	print("OSM map %s: %d buildings drawn, %d in the region, %d roads, %d open spots filled, %d kit modules, grid %dx%d" % [def.name, D.buildings.size(), n_in, D.roads.size(), filled, kit.count, grid.w, grid.h])
 	return built
 
 static func _quad(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2, y: float) -> void:
@@ -406,6 +410,71 @@ static func _ferry_slip(B: SceneryBuilder, def: Dictionary) -> void:
 	for t in range(-12, 13, 4):
 		var q := s + side * float(t) + d * 0.8
 		B.box(Vector3(0.45, 0.7, 0.45), pile, Vector3(q.x, 0.35, q.y))
+
+## The coastline reaches much farther than the building data, so around every map lay kilometres of bare land: a
+## flat plane to the horizon. Every land cell outside the area with building data (and, past the end of the land
+## data, a strip where land runs into its edge) becomes a plain city block: dark street ground, two to four
+## buildings, heights taken from the data, the same facade shader and roofs. Not playable, not on the grid: the
+## skyline around the battle.
+const HINTER := 1600.0
+
+static func _hinterland(D: Dictionary, root: Node3D, walls: SurfaceTool, roofs: SurfaceTool, rng: RandomNumberGenerator) -> void:
+	var lb := Rect2(); var first := true
+	for L in D.land:
+		for v in L:
+			if first: lb = Rect2(v[0], v[1], 0, 0); first = false
+			else: lb = lb.expand(Vector2(v[0], v[1]))
+	if first: return
+	var bb := Rect2(); first = true                       # where the building data is
+	var hs: Array[float] = []
+	for b in D.buildings:
+		hs.append(float(b.h))
+		for v in b.p:
+			if first: bb = Rect2(v[0], v[1], 0, 0); first = false
+			else: bb = bb.expand(Vector2(v[0], v[1]))
+	bb = bb.grow(-40.0)                                   # the data thins out toward its edge
+	hs.sort()
+	var h_med: float = hs[hs.size() / 2] if hs.size() > 0 else 15.0
+	var h_hi: float = hs[int(hs.size() * 0.9)] if hs.size() > 0 else 40.0
+	var lands: Array[PackedVector2Array] = []
+	for L in D.land: lands.append(poly(L))
+	var on_land := func(q: Vector2) -> bool:
+		for P in lands: if Geometry2D.is_point_in_polygon(q, P): return true
+		return false
+	var ground := SurfaceTool.new(); ground.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var BLOCK := 90.0; var STREET := 16.0; var cell := BLOCK + STREET
+	var area := lb.grow(HINTER)
+	var n_b := 0
+	var z := area.position.y
+	while z < area.end.y:
+		var x := area.position.x
+		while x < area.end.x:
+			var c := Vector2(x + cell * 0.5, z + cell * 0.5)
+			x += cell
+			if bb.has_point(c): continue
+			var land := false
+			if lb.has_point(c): land = on_land.call(c)
+			else:       # past the land data: land if the nearest point on its edge is land
+				var e := Vector2(clampf(c.x, lb.position.x + 30.0, lb.end.x - 30.0), clampf(c.y, lb.position.y + 30.0, lb.end.y - 30.0))
+				land = on_land.call(e) and c.distance_to(e) < HINTER * rng.randf_range(0.6, 1.0)
+			if not land: continue
+			var dist := maxf(0.0, maxf(maxf(bb.position.x - c.x, c.x - bb.end.x), maxf(bb.position.y - c.y, c.y - bb.end.y)))
+			var hk := lerpf(h_hi, h_med * 0.7, clampf(dist / 2500.0, 0.0, 1.0))
+			var a := c - Vector2(cell, cell) * 0.5
+			_quad(ground, a, a + Vector2(cell, 0), a + Vector2(cell, cell), a + Vector2(0, cell), -0.02)
+			var k := rng.randi_range(2, 4); var w := BLOCK / k
+			for i in k:
+				var x0 := c.x - BLOCK * 0.5 + w * i + 1.5; var z0 := c.y - BLOCK * 0.5 + rng.randf_range(2.0, 8.0)
+				var dep := rng.randf_range(30.0, BLOCK - 10.0)
+				var fp := PackedVector2Array([Vector2(x0, z0), Vector2(x0, z0 + dep), Vector2(x0 + w - 3.0, z0 + dep), Vector2(x0 + w - 3.0, z0)])
+				var h := maxf(8.0, hk * rng.randf_range(0.4, 1.5))
+				var fam := _family(h, w * dep, rng)
+				_walls(walls, fp, 0.0, h, h + 1.0, fam, rng.randf(), _family_color(fam, rng))
+				_flat(roofs, fp, h, Color(ROOF_COLS[rng.randi() % ROOF_COLS.size()]))
+				n_b += 1
+		z += cell
+	_add(root, ground, Paint.ground("asphalt", 30.0), false)
+	print("hinterland: %d buildings around the data" % n_b)
 
 ## buildings between the camera and focus turn see-through within radius r (0: off)
 static func see_through_at(cam: Vector3, focus: Vector3, r: float) -> void:
